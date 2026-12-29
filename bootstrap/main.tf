@@ -61,7 +61,7 @@ resource "aws_iam_role_policy" "dns" {
       },
       {
         Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Action   = each.key == "apply" ? ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"] : ["s3:GetObject"]
         Resource = "${local.state}.tflock"
       },
       {

@@ -36,5 +36,7 @@ jobs:
       - run: terraform init -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform plan -input=false -lock-timeout=5m -out=tfplan -lock=false
+      - if: github.event_name == 'pull_request'
+        run: terraform plan -input=false -lock=false
       - if: github.event_name == 'push'
-        run: terraform apply -input=false -lock-timeout=5m tfplan
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
