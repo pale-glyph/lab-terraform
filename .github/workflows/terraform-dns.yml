@@ -3,8 +3,10 @@ name: Terraform DNS
 on:
   pull_request:
     branches: [main]
+    paths: ["dns/**"]
   push:
     branches: [main]
+    paths: ["dns/**"]
 
 permissions:
   contents: read
