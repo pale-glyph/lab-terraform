@@ -1,0 +1,23 @@
+zone: paleglyph.com
+
+records:
+  lab:
+    name: lab
+    type: CNAME
+    ttl: 300
+    values:
+      - vps-ea657f5b.vps.ovh.net
+
+  wildcard_lab:
+    name: "*.lab"
+    type: CNAME
+    ttl: 300
+    values:
+      - vps-ea657f5b.vps.ovh.net
+
+  wildcard_lab_2:
+    name: "*.lab-2"
+    type: A
+    ttl: 300
+    values:
+      - 51.195.138.64

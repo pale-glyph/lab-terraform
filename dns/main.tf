@@ -14,29 +14,12 @@ resource "aws_route53_zone" "paleglyph" {
   }
 }
 
-resource "aws_route53_record" "paleglyph_wildcard_lab_2" {
-  health_check_id = null
-  name            = "*.lab-2.paleglyph.com"
-  records         = ["51.195.138.64"]
-  ttl             = 300
-  type            = "A"
-  zone_id         = aws_route53_zone.paleglyph.zone_id
-}
+resource "aws_route53_record" "records" {
+  for_each = local.config.records
 
-resource "aws_route53_record" "paleglyph_lab" {
-  health_check_id = null
-  name            = "lab.paleglyph.com"
-  records         = ["vps-ea657f5b.vps.ovh.net"]
-  ttl             = 300
-  type            = "CNAME"
-  zone_id         = aws_route53_zone.paleglyph.zone_id
-}
-
-resource "aws_route53_record" "paleglyph_wildcard_lab" {
-  health_check_id = null  
-  name            = "*.lab.paleglyph.com"
-  records         = ["vps-ea657f5b.vps.ovh.net"]
-  ttl             = 300
-  type            = "CNAME"
-  zone_id         = aws_route53_zone.paleglyph.zone_id
+  zone_id = aws_route53_zone.paleglyph.zone_id
+  name    = each.value.name == "@" ? local.config.zone : "${each.value.name}.${local.config.zone}"
+  type    = each.value.type
+  ttl     = each.value.ttl
+  records = each.value.values
 }
