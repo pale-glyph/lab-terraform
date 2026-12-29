@@ -40,3 +40,5 @@ jobs:
         run: terraform plan -input=false -lock=false
       - if: github.event_name == 'push'
         run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+      - if: github.event_name == 'push'
+        run: terraform apply -input=false -lock-timeout=5m tfplan
