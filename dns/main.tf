@@ -1,5 +1,5 @@
 provider "aws" {
-  profile = "terraform"
+  region = "eu-west-2"
 }
 
 resource "aws_route53_zone" "paleglyph" {
@@ -9,6 +9,9 @@ resource "aws_route53_zone" "paleglyph" {
   name              = "paleglyph.com"
   tags              = {}
   tags_all          = {}
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_route53_record" "paleglyph_wildcard_lab_2" {
@@ -17,7 +20,7 @@ resource "aws_route53_record" "paleglyph_wildcard_lab_2" {
   records         = ["51.195.138.64"]
   ttl             = 300
   type            = "A"
-  zone_id         = "Z00494599PHB400BO7UU"
+  zone_id         = aws_route53_zone.paleglyph.zone_id
 }
 
 resource "aws_route53_record" "paleglyph_lab" {
@@ -26,14 +29,14 @@ resource "aws_route53_record" "paleglyph_lab" {
   records         = ["vps-ea657f5b.vps.ovh.net"]
   ttl             = 300
   type            = "CNAME"
-  zone_id         = "Z00494599PHB400BO7UU"
+  zone_id         = aws_route53_zone.paleglyph.zone_id
 }
 
 resource "aws_route53_record" "paleglyph_wildcard_lab" {
   health_check_id = null
-  name            = "lab.paleglyph.com"
+  name            = "*.lab.paleglyph.com"
   records         = ["vps-ea657f5b.vps.ovh.net"]
   ttl             = 300
   type            = "CNAME"
-  zone_id         = "Z00494599PHB400BO7UU"
+  zone_id         = aws_route53_zone.paleglyph.zone_id
 }
