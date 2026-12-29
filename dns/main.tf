@@ -33,7 +33,7 @@ resource "aws_route53_record" "paleglyph_lab" {
 }
 
 resource "aws_route53_record" "paleglyph_wildcard_lab" {
-  health_check_id = null
+  health_check_id = null  
   name            = "*.lab.paleglyph.com"
   records         = ["vps-ea657f5b.vps.ovh.net"]
   ttl             = 300
