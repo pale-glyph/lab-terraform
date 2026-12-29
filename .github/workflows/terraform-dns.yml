@@ -23,13 +23,13 @@ jobs:
       run:
         working-directory: dns
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: 1.17.3
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           aws-region: eu-west-2
           role-to-assume: ${{ github.event_name == 'push' && vars.TF_APPLY_ROLE_ARN || vars.TF_PLAN_ROLE_ARN }}
