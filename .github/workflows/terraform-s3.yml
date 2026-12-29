@@ -1,10 +1,12 @@
-name: Terraform DNS
+name: Terraform S3
 
 on:
   pull_request:
     branches: [main]
+    paths: ["s3/**"]
   push:
     branches: [main]
+    paths: ["s3/**"]
 
 permissions:
   contents: read
@@ -15,11 +17,11 @@ jobs:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     concurrency:
-      group: terraform-dns-${{ github.event.pull_request.number || 'main' }}
+      group: terraform-s3-${{ github.event.pull_request.number || 'main' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     defaults:
       run:
-        working-directory: dns
+        working-directory: s3
     steps:
       - uses: actions/checkout@v4
         with:
