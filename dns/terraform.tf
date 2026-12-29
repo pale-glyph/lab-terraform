@@ -7,9 +7,9 @@ terraform {
   }
 
   backend "s3" {
-    bucket = "terraform-state-342321351656-eu-west-2-an"
-    key    = "state/lab"
-    region = "eu-west-2"
+    bucket       = "terraform-state-342321351656-eu-west-2-an"
+    key          = "state/lab"
+    region       = "eu-west-2"
     use_lockfile = true
   }
 
