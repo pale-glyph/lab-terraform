@@ -14,8 +14,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 locals {
   subjects = {
-    plan  = "repo:pale-glyph/lab-terraform:pull_request"
-    apply = "repo:pale-glyph/lab-terraform:ref:refs/heads/main"
+    plan  = "repo:pale-glyph@207222087/lab-terraform@1516845934:pull_request"
+    apply = "repo:pale-glyph@207222087/lab-terraform@1516845934:ref:refs/heads/main"
   }
   bucket = "arn:aws:s3:::terraform-state-342321351656-eu-west-2-an"
   state  = "${local.bucket}/state/lab"
