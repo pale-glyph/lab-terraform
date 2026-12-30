@@ -3,6 +3,7 @@ provider "aws" {
 }
 
 resource "aws_route53_zone" "paleglyph" {
+  #checkov:skip=CKV2_AWS_38:Bootstrap manages signing in bootstrap/dnssec.tf via aws_route53_hosted_zone_dnssec.dns in separate state.
   comment           = "HostedZone created by Route53 Registrar"
   delegation_set_id = null
   force_destroy     = null
