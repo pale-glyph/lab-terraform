@@ -26,11 +26,9 @@ jobs:
           persist-credentials: false
       - name: Scan DNS Terraform with Checkov
         run: |
-          # Report existing zone findings for DNSSEC and query logging.
           docker run --rm -v "$GITHUB_WORKSPACE/dns:/dns:ro" \
             bridgecrew/checkov@sha256:1c5f618d66e66483f015ece1beded362239ab77ac9de6841a3c89c44b2dadfb3 \
-            -d /dns --framework terraform --compact \
-            --soft-fail-on CKV2_AWS_39
+            -d /dns --framework terraform --compact
 
   terraform:
     needs: checkov

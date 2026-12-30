@@ -71,3 +71,11 @@ At $12 actual spend AWS Budgets sends an action notification and blocks
 new keys through the KMS apply role for the rest of the month. Billing
 data arrives late. Existing resources, DNS queries, logs and provisioning
 by other principals can still incur charges above $15.
+
+## DNS monitoring
+
+Bootstrap sends public Route 53 queries to /aws/route53/paleglyph.com in
+us-east-1 with seven-day retention. After applying, subscribe the alert
+recipient to the SNS topic from `dnssec_alert_topic_arn` in us-east-1.
+Confirm email subscriptions to receive DNSSEC internal failure and signing
+key action alerts.
