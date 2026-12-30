@@ -1,6 +1,8 @@
 resource "aws_cloudwatch_log_group" "dns_queries" {
   provider = aws.dnssec
 
+  #checkov:skip=CKV_AWS_338:Seven-day retention limits DNS query metadata exposure while retaining enough data for operational troubleshooting.
+  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts this short-lived operational log at rest by default; a dedicated customer-managed key is not warranted.
   name              = "/aws/route53/paleglyph.com"
   retention_in_days = 7
 }
@@ -36,8 +38,9 @@ resource "aws_route53_query_log" "dns" {
 }
 
 resource "aws_sns_topic" "dnssec" {
-  provider = aws.dnssec
-  name     = "paleglyph-dnssec-alerts"
+  provider          = aws.dnssec
+  name              = "paleglyph-dnssec-alerts"
+  kms_master_key_id = "alias/aws/sns"
 }
 
 resource "aws_cloudwatch_metric_alarm" "dnssec" {

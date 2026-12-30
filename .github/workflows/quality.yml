@@ -31,6 +31,7 @@ jobs:
             terraform -chdir="$project" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$project" validate
           done
+          terraform -chdir=bootstrap test -no-color
           terraform -chdir=workload-identity test -no-color
 
   secrets:

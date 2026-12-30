@@ -55,6 +55,7 @@ ruleset; verify them before relying on them.
   | PR change/scenario | Expected result |
   | --- | --- |
   | Unrelated files or documentation only | All five named checks report success; DNS/KMS/workload-identity root jobs are skipped only after successful inapplicability detection. |
+  | Bootstrap root change | `quality-required` requires credential-free validation and regression tests; `security-required` requires bootstrap Checkov; neither runs a plan/apply or accesses AWS/state. |
   | DNS or KMS root change | Matching Checkov and trusted PR plan succeed; corresponding summary succeeds. |
   | Workload-identity root change | Checkov and credential-free Terraform validation/tests succeed; summary succeeds. |
   | Workflow or applicability script change | All three Terraform roots are applicable and their checks must succeed. |
