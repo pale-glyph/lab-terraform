@@ -71,17 +71,208 @@ any previous CI roles.
 After applying bootstrap, open SNS in us-east-1, select the topic from
 `budget_alert_topic_arn`, create an Email subscription and confirm the
 message from AWS. The budget covers the entire account. It alerts above
-$7.50 and $15 actual spend and when the forecast exceeds $15.
+$7.50 and $15 actual spend and when the forecast exceeds $15. The alert topic
+has no email subscription until an administrator creates and confirms one.
 
 At $12 actual spend AWS Budgets sends an action notification and blocks
 new keys through the KMS apply role for the rest of the month. Billing
 data arrives late. Existing resources, DNS queries, logs and provisioning
-by other principals can still incur charges above $15.
+by other principals can still incur charges above $15. Alerts and the budget
+freeze are operational signals and safeguards, not guarantees of DNS
+availability or a hard billing cap.
 
 ## DNS monitoring
 
 Bootstrap sends public Route 53 queries to /aws/route53/paleglyph.com in
 us-east-1 with seven-day retention. After applying, subscribe the alert
 recipient to the SNS topic from `dnssec_alert_topic_arn` in us-east-1.
-Confirm email subscriptions to receive DNSSEC internal failure and signing
-key action alerts.
+Confirm the email subscription to receive DNSSEC internal failure and signing
+key action alerts. Like the budget topic, this topic has no email subscription
+until an administrator creates and confirms one.
+
+Set `ZONE_ID` to the public hosted-zone ID first (the DNSSEC section below
+shows the related Route 53 status check). To check query-log delivery, make a
+DNS query and then inspect recent events:
+
+```sh
+dig paleglyph.com A
+aws logs tail /aws/route53/paleglyph.com --since 10m --region us-east-1
+```
+
+Allow time for delivery. If no events appear, check that the hosted zone has a
+query-logging configuration pointing to this log group, that its resource
+policy permits Route 53 delivery, and that the query was for this public zone:
+
+```sh
+aws route53 list-query-logging-configs \
+  --hosted-zone-id "$ZONE_ID" --region us-east-1
+```
+
+The log group retains events for seven days.
+
+To test email delivery without waiting for a real alarm or budget threshold,
+publish a test message to each topic. These commands send real email to every
+confirmed subscriber; they do not simulate the budget calculation or action:
+
+```sh
+aws sns publish \
+  --topic-arn "$(terraform -chdir=bootstrap output -raw dnssec_alert_topic_arn)" \
+  --message "DNSSEC SNS subscription delivery test" \
+  --region us-east-1
+aws sns publish \
+  --topic-arn "$(terraform -chdir=bootstrap output -raw budget_alert_topic_arn)" \
+  --message "Budget SNS subscription delivery test" \
+  --region us-east-1
+```
+
+Check that each topic lists the expected email endpoint with a subscription ARN
+other than `PendingConfirmation`:
+
+```sh
+aws sns list-subscriptions-by-topic \
+  --topic-arn "$(terraform -chdir=bootstrap output -raw dnssec_alert_topic_arn)" \
+  --region us-east-1
+aws sns list-subscriptions-by-topic \
+  --topic-arn "$(terraform -chdir=bootstrap output -raw budget_alert_topic_arn)" \
+  --region us-east-1
+```
+
+To test the DNSSEC alarm path as well as its subscription, an administrator can
+temporarily set each alarm to `ALARM`; this sends its configured SNS action and
+the next metric evaluation can return it to its evaluated state. Run this only
+when an intentional test notification is acceptable:
+
+```sh
+aws cloudwatch set-alarm-state \
+  --alarm-name paleglyph.com-DNSSECInternalFailure \
+  --state-value ALARM --state-reason "Administrator notification test" \
+  --region us-east-1
+aws cloudwatch set-alarm-state \
+  --alarm-name paleglyph.com-DNSSECKeySigningKeysNeedingAction \
+  --state-value ALARM --state-reason "Administrator notification test" \
+  --region us-east-1
+```
+
+Do not create spend or force the budget action to test its notification. The
+SNS publish verifies delivery to subscribers; it does not verify AWS Budgets'
+threshold detection or IAM-policy action.
+
+## DNSSEC operations
+
+DNSSEC and its registrar DS record are managed by a human administrator, not
+the DNS record workflow. The hosted-zone DNSSEC configuration and key-signing
+key (KSK) have Terraform `prevent_destroy` protection, in addition to the
+signing KMS key. A normal plan that would destroy or replace any of them must
+be stopped and reviewed; do not remove these protections as routine
+maintenance. These procedures do not change AWS or registrar resources by
+themselves.
+
+### Enable signing and publish DS
+
+1. Confirm the account, public `paleglyph.com` hosted zone, registrar access,
+   administrator AWS profile, and recovery contact. From the repository root,
+   initialize and review bootstrap. Do not approve unrelated changes:
+
+   ```sh
+   export AWS_PROFILE=admin
+   terraform -chdir=bootstrap init
+   terraform -chdir=bootstrap plan
+   ```
+
+2. Apply only the reviewed bootstrap plan. Then check Route 53's signing and
+   KSK status. Replace `ZONE_ID` with the ID of the public hosted zone:
+
+   ```sh
+   export ZONE_ID=ZXXXXXXXXXXXXX
+   aws route53 get-dnssec --hosted-zone-id "$ZONE_ID" --region us-east-1
+   ```
+
+   Confirm the zone is signing and the intended KSK is `ACTIVE`. Do not
+   publish DS until the authoritative servers return the signed DNSKEY set.
+   The DS value managed by Terraform is available with:
+
+   ```sh
+   terraform -chdir=bootstrap output -raw dnssec_ds_record
+   ```
+
+3. At the domain registrar, publish that exact DS record for `paleglyph.com`.
+   Preserve every field in the output (key tag, signing algorithm, digest type,
+   and digest). Do not remove or replace an existing DS during initial
+   enablement. Registrar publication and parent-zone propagation are separate
+   from the Terraform apply.
+
+4. Verify the child and parent data and end-to-end validation:
+
+   ```sh
+   dig +short NS paleglyph.com
+   dig @<authoritative-name-server> paleglyph.com DNSKEY +dnssec +norecurse
+   dig @<authoritative-name-server> paleglyph.com A +dnssec +norecurse
+   dig paleglyph.com DS @a.gtld-servers.net +dnssec +norecurse
+   dig +trace paleglyph.com DS
+   delv paleglyph.com A
+   ```
+
+   The authoritative DNSKEY response should include its RRSIG; the parent DS
+   must match the published DS. `delv` should validate the chain. Alternatively,
+   use `dig +dnssec paleglyph.com A` against a trusted validating resolver and
+   confirm the `ad` flag. Check from more than one network/resolver if
+   practical.
+
+5. Allow for the registrar's publication delay and DNS caches. Check the DS
+   TTL at the parent and wait for registrar propagation and at least the
+   previous DS TTL before considering old parent data expired. Do not assume a
+   successful registrar form submission means every resolver has the new DS.
+
+### Planned KSK rollover
+
+Never replace the existing KSK in place. Stage a second KSK under a unique name
+and keep both KSKs and their signing keys available while changing the
+registrar. Verify the new KSK is `ACTIVE`, its DNSKEY is served and its DS is
+available before publishing the additional DS. Keep the old DS at the parent
+until the new DS is visible and the new chain validates. Then remove only the
+old DS at the registrar, wait at least the old DS TTL and parent propagation,
+and verify the parent no longer serves it before deactivating or retiring the
+old KSK and its KMS key.
+
+Keep both DS records and both signing keys usable throughout the overlap; do
+not remove an old key while resolvers may still have the old DS cached.
+Terraform's destruction guard will block retirement until a separately
+reviewed configuration change explicitly permits it. Preserve the hosted zone
+and its records throughout rollover.
+
+### Emergency recovery after signing-key loss
+
+If the signing KMS key is unavailable, DNSSEC validation may fail while its DS
+remains at the registrar. First determine whether access to the existing key
+can be restored without changing it. If the key is irrecoverable, do not
+destroy the hosted zone or its DNS records. Use registrar access to remove all
+DS records for the zone, then wait for registrar propagation and at least the
+parent DS TTL. Query the `.com` authoritative servers and verify that no DS
+remains before disabling Route 53 signing:
+
+```sh
+dig paleglyph.com DS @a.gtld-servers.net +dnssec +norecurse
+aws route53 disable-hosted-zone-dnssec \
+  --hosted-zone-id "$ZONE_ID" --region us-east-1
+aws route53 get-dnssec --hosted-zone-id "$ZONE_ID" --region us-east-1
+```
+
+Confirm the parent no longer returns DS and that ordinary DNS answers work
+through validating resolvers before treating the zone as recovered; it is now
+unsigned and has no DNSSEC validation. To restore DNSSEC, provision a new
+signing KMS key and KSK, enable signing, verify authoritative DNSKEY/RRSIG and
+the new DS, and only then publish that DS at the registrar as described above.
+Do not run bootstrap apply until the emergency changes have been reconciled
+with Terraform configuration and state: it may otherwise attempt to restore
+the prior signing configuration. Preserve the destruction guards except for a
+separately reviewed, unavoidable retirement.
+
+### Intentional DNSSEC disablement
+
+Disable DNSSEC only as a planned, coordinated change. First remove every DS
+record for the zone at the registrar. Wait for registrar propagation and at
+least the parent DS TTL, and verify no parent server returns DS. Only then
+disable hosted-zone signing and verify the Route 53 status. Retire KSK/KMS
+resources only after signing is disabled and the parent DS is gone; their
+destruction protections require a separate reviewed change. Do not delete the
+hosted zone or DNS records as part of DNSSEC disablement.
