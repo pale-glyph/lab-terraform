@@ -61,16 +61,14 @@ resource "aws_iam_role_policy" "kms" {
         Resource = "*"
       },
       {
-        Effect = "Allow"
-        Action = concat([
-          "kms:DescribeKey", "kms:GetKeyPolicy", "kms:GetKeyRotationStatus", "kms:ListResourceTags"
-          ], each.key == "apply" ? [
-          "kms:UpdateKeyDescription", "kms:EnableKeyRotation", "kms:CreateAlias"
-        ] : [])
-        Resource = "arn:aws:kms:eu-west-2:342321351656:key/*"
-        Condition = {
-          StringEquals = { "aws:ResourceTag/ManagedBy" = "lab-terraform-kms" }
-        }
+        Effect    = "Deny"
+        NotAction = each.key == "apply" ? "kms:CreateAlias" : "kms:ListAliases"
+        Resource  = "arn:aws:kms:*:*:key/*"
+      },
+      {
+        Effect   = "Deny"
+        Action   = "kms:CreateKey"
+        Resource = "*"
       },
       {
         Effect   = "Deny"
@@ -78,35 +76,14 @@ resource "aws_iam_role_policy" "kms" {
         Resource = [aws_kms_key.dnssec.arn, "arn:aws:iam::*:*", "${local.bucket}/state/bootstrap", "${local.bucket}/state/bootstrap.tflock"]
       }
       ],
-      [for statement in [
-        {
-          Effect   = "Allow"
-          Action   = "kms:TagResource"
-          Resource = "arn:aws:kms:eu-west-2:342321351656:key/*"
-          Condition = {
-            StringEquals                = { "aws:RequestTag/ManagedBy" = "lab-terraform-kms" }
-            "ForAllValues:StringEquals" = { "aws:TagKeys" = ["ManagedBy"] }
-            Null                        = { "aws:ResourceTag/ManagedBy" = "true" }
-          }
-        },
-        {
-          Effect   = "Allow"
-          Action   = ["kms:CreateKey"]
-          Resource = "*"
-          Condition = {
-            StringEquals = {
-              "aws:RequestedRegion"      = "eu-west-2"
-              "aws:RequestTag/ManagedBy" = "lab-terraform-kms"
-              "kms:KeySpec"              = "SYMMETRIC_DEFAULT"
-              "kms:KeyUsage"             = "ENCRYPT_DECRYPT"
-            }
-          }
-        },
-        {
-          Effect   = "Allow"
-          Action   = "kms:CreateAlias"
-          Resource = "arn:aws:kms:eu-west-2:342321351656:alias/lab/*"
-        }
-    ] : statement if each.key == "apply"])
+      [for name, key in aws_kms_key.workload : {
+        Effect = "Allow"
+        Action = "kms:CreateAlias"
+        Resource = [
+          key.arn,
+          "arn:aws:kms:eu-west-2:${data.aws_caller_identity.current.account_id}:alias/lab/${name}"
+        ]
+      } if each.key == "apply"]
+    )
   })
 }

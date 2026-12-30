@@ -12,7 +12,7 @@ workflows cannot modify their own IAM roles, policies or OIDC trust settings.
 | Project | Scope | Who runs it |
 | --- | --- | --- |
 | [DNS](dns/README.md) | Protected hosted zone and records defined in [config.yaml](dns/config.yaml) | GitHub Actions deploys records. An administrator manages zone settings. |
-| [KMS](kms/README.md) | Symmetric keys and aliases defined in [config.yaml](kms/config.yaml) | GitHub Actions |
+| [KMS](kms/README.md) | [Workload keys](bootstrap/workload-keys.yaml) and [aliases](kms/config.yaml) | An administrator provisions keys. GitHub Actions creates aliases. |
 | [Bootstrap](bootstrap/README.md) | Shared resources for GitHub Actions, including OIDC trust, IAM roles and policies | A human administrator |
 
 The [DNS workflow](.github/workflows/terraform-dns.yml) uses separate AWS roles for pull requests and deployments. Pull requests can preview changes with read-only access. Only the deployment role can write DNS records and update DNS state. Each project has its own state and lock in a shared S3 bucket.

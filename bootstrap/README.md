@@ -67,8 +67,9 @@ After applying bootstrap, open SNS in us-east-1, select the topic from
 message from AWS. The budget covers the entire account. It alerts above
 $7.50 and $15 actual spend and when the forecast exceeds $15.
 
-At $12 actual spend AWS Budgets sends an action notification and blocks
-new keys through the KMS apply role for the rest of the month. Billing
+At $12 actual spend AWS Budgets sends an action notification and attaches a
+CreateKey deny to the KMS apply role. Bootstrap checks this attachment before
+workload key changes. See the [KMS rollout](../kms/README.md). Billing
 data arrives late. Existing resources, DNS queries, logs and provisioning
 by other principals can still incur charges above $15.
 
