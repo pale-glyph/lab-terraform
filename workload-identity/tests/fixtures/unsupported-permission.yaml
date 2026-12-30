@@ -1,0 +1,8 @@
+roles:
+  unsupported:
+    description: Invalid policy grant
+    namespace: flux-system
+    service_account: reader
+    permissions:
+      - type: arbitrary-policy
+        key: "*"

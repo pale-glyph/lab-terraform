@@ -38,7 +38,9 @@ ruleset; verify them before relying on them.
   missing, pending, cancelled, failed or unexpectedly skipped checks. Require
   successful `Security` / `zizmor` on every PR; for applicable DNS or KMS
   changes require the corresponding workflow's `checkov` and `terraform`
-  jobs, including a successful plan. Identify checks by workflow and source,
+  jobs, including a successful plan. For workload-identity changes require
+  its `checkov` and credential-free `terraform` jobs; its CI must not receive
+  AWS credentials or apply IAM. Identify checks by workflow and source,
   not just job name: both Terraform workflows use `checkov` and `terraform`.
   The gate must also ensure the checks actually ran under trusted definitions:
   PR-modified workflows can report success without performing the checks.
@@ -106,6 +108,25 @@ ruleset; verify them before relying on them.
   changes; wait for writers to finish and rerun before acting on a failed
   check. Follow the [bootstrap guide](../bootstrap/README.md) for manual
   rollout and role setup.
+
+## Workload-identity provisioning
+
+- [ ] Keep workload-identity IAM provisioning human-operated until an
+  independently enforced mechanism has been validated to constrain both
+  `AssumeRolePolicyDocument` and role policy writes to reviewed exact content.
+  An IAM permissions boundary, role path, tags, Terraform schema, or
+  PR-modifiable workflow condition is not sufficient. No workload-identity
+  apply or drift role is currently created; do not add a broad IAM role as a
+  workaround.
+- [ ] Before any future CI plan role, validate its `workload-identity`
+  environment, immutable trust, least-privilege read access, untrusted-fork
+  isolation, review gate, and issuer claims. A plan must not be able to mutate
+  IAM or access another root's state.
+- [ ] Before first workload apply, independently validate the provider,
+  administrator-owned boundary, exact trust/policy enforcement, state access,
+  and allowed/denied behavior in an isolated AWS account as described in the
+  [workload-identity guide](../workload-identity/README.md). Simulation alone
+  is not proof of effective authorization.
 
 ## Related operational guides
 

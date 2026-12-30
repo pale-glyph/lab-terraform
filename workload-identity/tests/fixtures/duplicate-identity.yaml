@@ -1,0 +1,11 @@
+roles:
+  reader-one:
+    description: First mapping for one service account
+    namespace: apps
+    service_account: reader
+    permissions: []
+  reader-two:
+    description: Duplicate mapping for one service account
+    namespace: apps
+    service_account: reader
+    permissions: []

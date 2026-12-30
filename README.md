@@ -10,6 +10,7 @@ AWS KMS keys.
 | --- | --- | --- |
 | [DNS](dns/README.md) | Records in the existing protected Route 53 zone | GitHub Actions deploys records; an administrator manages zone settings and DNSSEC. |
 | [KMS](kms/README.md) | Symmetric keys and aliases in `eu-west-2` | GitHub Actions manages configured keys; an administrator manages consumer access. |
+| [Workload identity](workload-identity/README.md) | Exact K3s service-account IAM roles and typed key-decrypt grants | Human administrator only; the Actions workflow runs credential-free checks and never plans or applies IAM. |
 | [Bootstrap](bootstrap/README.md) | GitHub OIDC provider, CI roles and policies, DNSSEC, monitoring, budget alerts, and OIDC discovery hosting | Human administrator only; never run by CI. |
 
 DNS and KMS use separate state and lock objects in the existing,
@@ -35,6 +36,7 @@ changes, and review or deploy them:
 | --- | --- |
 | [DNS](dns/README.md) | [`dns/config.yaml`](dns/config.yaml) |
 | [KMS](kms/README.md) | [`kms/config.yaml`](kms/config.yaml) |
+| [Workload identity](workload-identity/README.md) | [`workload-identity/config.yaml`](workload-identity/config.yaml) |
 | [Bootstrap](bootstrap/README.md) | Human-operated AWS identity and access setup |
 
 Before relying on repository controls, review the
@@ -44,7 +46,7 @@ not all implemented by repository code.
 
 ## Validation
 
-For each changed root (`bootstrap`, `dns`, or `kms`), run from the repository
+For each changed root (`bootstrap`, `dns`, `kms`, or `workload-identity`), run from the repository
 root using Terraform 1.10 or later within 1.x:
 
 ```sh
@@ -59,11 +61,19 @@ provider lock; only an administrator runs bootstrap plans and applies. Do not
 commit credentials, state, saved plans or `.terraform` directories; commit
 provider lock files only when intentionally changing provider versions.
 
+The workload-identity root additionally runs `terraform test` with a mocked
+AWS provider and no credentials. Its dedicated workflow is deliberately credential-free;
+weekly runs validate configuration and generated policies but do not check AWS
+drift. Do not configure CI IAM credentials or apply until the human-admin
+authorization review in the [workload-identity guide](workload-identity/README.md)
+is complete.
+
 The [Quality workflow](.github/workflows/quality.yml) runs on every PR, including
 forks, and on pushes to `main`. Without AWS credentials or an OIDC token, it
 checks formatting recursively, runs TFLint's bundled Terraform rules, and
-initializes and validates bootstrap, DNS, and KMS with their committed provider
-locks and backends disabled. This is credential-free static validation only;
+initializes and validates bootstrap, DNS, KMS, and workload-identity with
+their committed provider locks and backends disabled. This is
+credential-free static validation only;
 bootstrap plans and applies remain human-operated. TFLint complements Checkov
 with Terraform-language and maintenance checks rather than adding another
 cloud-security ruleset.
@@ -81,8 +91,10 @@ or an unredacted baseline. Inline `gitleaks:allow` comments are ignored by CI.
 The required-check strategy must require successful `Security` / `zizmor` and
 `Quality` / `terraform` and `secrets` checks on every PR. For applicable DNS
 or KMS changes, require the corresponding workflow's `checkov` and `terraform`
-jobs, including a successful plan. See the repository governance guide for
-path-filter, fork, skipped-job, and trusted-check requirements.
+jobs, including a successful plan. For workload-identity changes, require its
+`checkov` and credential-free `terraform` jobs; no AWS plan is run by CI. See
+the repository governance guide for path-filter, fork, skipped-job, and
+trusted-check requirements.
 
 ## Documentation
 
@@ -91,3 +103,4 @@ path-filter, fork, skipped-job, and trusted-check requirements.
 - [Bootstrap setup, monitoring, budget, and DNSSEC operations](bootstrap/README.md)
 - [DNS configuration and deployment](dns/README.md)
 - [KMS configuration and deployment](kms/README.md)
+- [Kubernetes workload identity](workload-identity/README.md)

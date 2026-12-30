@@ -20,6 +20,7 @@ The state layout is:
 | Bootstrap | `state/bootstrap` | `state/bootstrap.tflock` |
 | DNS | `state/lab` | `state/lab.tflock` |
 | KMS | `state/kms` | `state/kms.tflock` |
+| Workload identity | `state/workload-identity` | `state/workload-identity.tflock` |
 
 ## Security checklist
 
@@ -43,6 +44,8 @@ restricted audit records, not in this repository.
       `state/lab` and create/delete only `state/lab.tflock`.
 - [ ] KMS plan can only read `state/kms` and its lock; KMS apply can read/write
       `state/kms` and create/delete only `state/kms.tflock`.
+- [ ] Workload-identity state and lock access is limited to authorized human
+      administrators; no GitHub Actions role is configured for this root.
 - [ ] Neither CI role can read, write, delete, or lock `state/bootstrap`.
 - [ ] The bucket policy has no resource-based grant that broadens any of the
       preceding boundaries. Check explicit denies as well as allows.
@@ -76,7 +79,7 @@ aws s3api get-bucket-location --bucket "$BUCKET"
 Check prefix separation and version availability without downloading state:
 
 ```sh
-for prefix in state/bootstrap state/lab state/kms; do
+for prefix in state/bootstrap state/lab state/kms state/workload-identity; do
   aws s3api list-objects-v2 --bucket "$BUCKET" --prefix "$prefix" \
     --delimiter / --region "$AWS_REGION" --query \
     '{Objects: Contents[].Key, CommonPrefixes: CommonPrefixes[].Prefix}'
