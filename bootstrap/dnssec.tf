@@ -54,10 +54,18 @@ resource "aws_route53_key_signing_key" "dns" {
   hosted_zone_id             = data.aws_route53_zone.dns.zone_id
   key_management_service_arn = aws_kms_key.dnssec.arn
   name                       = "paleglyph_com"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_route53_hosted_zone_dnssec" "dns" {
   hosted_zone_id = aws_route53_key_signing_key.dns.hosted_zone_id
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 output "dnssec_ds_record" {
