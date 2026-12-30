@@ -1,19 +1,24 @@
 # Bootstrap GitHub Actions access
 
-This project configures the AWS identity provider and two IAM roles used by the
-[DNS workflow](../.github/workflows/terraform-dns.yml). A human administrator runs
-it initially and whenever trust or permissions change. GitHub Actions runs only
-the [DNS project](../dns/README.md).
+This project configures the AWS identity provider and IAM roles used by the
+[DNS](../.github/workflows/terraform-dns.yml) and
+[KMS](../.github/workflows/terraform-kms.yml) workflows. A human administrator
+runs it initially and whenever trust or permissions change. GitHub Actions does
+not run bootstrap.
 
 ## Access boundaries
 
 Configure AWS GitHub OIDC with audience `sts.amazonaws.com` and set these
-GitHub Actions repository variables to separate IAM role ARNs.
+GitHub Actions environment variables to separate IAM role ARNs.
 
 The workflow uses the DNS environment. Configure the repository OIDC subject
 template with `use_default: false` and `include_claim_keys` in this order: `repo`,
 `environment`, `event_name`, `ref`. This setting affects all workflows in the repository.
 The subject prefix is `repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS`.
+KMS uses the same subject format with `environment:KMS`. The plan subject
+does not distinguish fork PRs; see the root
+[maintainer checklist](../README.md#maintainer-configuration-checklist) for
+environment and repository controls.
 
 | Variable | Trusted OIDC subject suffix | Route 53 access |
 | --- | --- | --- |
@@ -56,9 +61,10 @@ Review the proposed changes before approving the apply.
 terraform -chdir=bootstrap apply
 ```
 
-Copy both ARNs from the `github_actions_variables` output into the repository
-variables listed above. Verify the new roles in the DNS workflow before
-retiring any previous CI roles.
+Copy the ARNs from `github_actions_variables` into the DNS environment and
+those from `kms_github_actions_variables` into the KMS environment, using the
+variable names above. Verify the new roles in both workflows before retiring
+any previous CI roles.
 
 ## Monthly account budget
 
