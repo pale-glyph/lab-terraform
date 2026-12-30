@@ -80,19 +80,32 @@ ruleset; verify them before relying on them.
   `ref`, and the AWS audience is `sts.amazonaws.com`. For **each** environment,
   compare actual token claims and AWS trust with `bootstrap/main.tf` and
   `bootstrap/kms.tf`: plan accepts only `pull_request` and
-  `refs/pull/*/merge`; apply accepts only `push` and `refs/heads/main`, with
+  `refs/pull/*/merge`; drift accepts only `schedule` and
+  `refs/heads/main`; apply accepts only `push` and `refs/heads/main`, with
   their respective `DNS` or `KMS` environment and repository identity.
   The plan subject does not distinguish a fork from a same-repository PR.
   Environment protection and administrative review must restrict issuance
   before any PR can use that read-only role, including modified workflows.
 - [ ] Set `TF_PLAN_ROLE_ARN` and `TF_APPLY_ROLE_ARN` for each environment from
-  the corresponding bootstrap outputs; verify DNS and KMS resolve to their
-  own roles rather than similarly named repository variables. Confirm plan
-  roles are read-only and apply roles are scoped to their workload, state and
-  lock; neither may access IAM or bootstrap state. Test allowed and denied
-  role assumptions, including unapproved fork and modified workflow PRs and
-  non-main pushes, without exposing token contents. Restrict changes to these
-  settings and AWS policies to authorized administrators.
+  the corresponding bootstrap outputs; set `TF_DRIFT_ROLE_ARN` as well before
+  relying on the weekly schedules. Verify DNS and KMS resolve to their own
+  roles rather than similarly named repository variables. Confirm plan and
+  drift roles are read-only and apply roles are scoped to their workload,
+  state and lock; none may access IAM or bootstrap state. Test allowed and
+  denied role assumptions, including schedule refs other than `main`,
+  unapproved fork and modified workflow PRs and non-main pushes, without
+  exposing token contents. Restrict changes to these settings and AWS
+  policies to authorized administrators.
+- [ ] Keep the weekly scheduled drift workflows as operational visibility,
+  separate from PR-required checks. Configure maintainers to receive
+  GitHub Actions workflow-failure notifications. They suppress plan output
+  and report only a generic drift or failure status; review the summary and
+  manually run a read-only plan to investigate. The schedule shares
+  per-workload Terraform concurrency with deployments and uses unlocked
+  plans, so transient/inconsistent reads can occur with out-of-band state
+  changes; wait for writers to finish and rerun before acting on a failed
+  check. Follow the [bootstrap guide](../bootstrap/README.md) for manual
+  rollout and role setup.
 
 ## Related operational guides
 

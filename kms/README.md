@@ -41,15 +41,17 @@ terraform -chdir=kms init -backend=false -lockfile=readonly
 terraform -chdir=kms validate
 ```
 
-Before a deployment, an administrator must configure the KMS GitHub environment
-and its `TF_PLAN_ROLE_ARN` and `TF_APPLY_ROLE_ARN` from
+Before relying on the workflow, an administrator must configure the KMS GitHub
+environment and its `TF_PLAN_ROLE_ARN`, `TF_DRIFT_ROLE_ARN`, and
+`TF_APPLY_ROLE_ARN` from
 `kms_github_actions_variables` in the bootstrap output. The
 [KMS workflow](../.github/workflows/terraform-kms.yml) runs Checkov and
 Terraform validation for matching changes. Same-repository PRs receive a
 read-only plan with `-lock=false`; matching pushes to `main` generate and apply
-a fresh plan. Fork PRs skip the Terraform job. The workflow and role-selection
-condition are not a substitute for the human-configured protections in the
-[repository governance guide](../docs/repository-governance.md).
+a fresh plan. It also checks for drift weekly on `main` using a separate
+read-only role. Fork PRs skip the Terraform job. The workflow and
+role-selection condition are not a substitute for the human-configured
+protections in the [repository governance guide](../docs/repository-governance.md).
 
 ## Troubleshooting
 

@@ -28,6 +28,7 @@ resource "aws_iam_role" "kms" {
 output "kms_github_actions_variables" {
   value = {
     TF_PLAN_ROLE_ARN  = aws_iam_role.kms["plan"].arn
+    TF_DRIFT_ROLE_ARN = aws_iam_role.kms["drift"].arn
     TF_APPLY_ROLE_ARN = aws_iam_role.kms["apply"].arn
   }
 }
