@@ -59,3 +59,11 @@ terraform -chdir=bootstrap apply
 Copy both ARNs from the `github_actions_variables` output into the repository
 variables listed above. Verify the new roles in the DNS workflow before
 retiring any previous CI roles.
+
+## DNS monitoring
+
+Bootstrap sends public Route 53 queries to /aws/route53/paleglyph.com in
+us-east-1 with seven-day retention. After applying, subscribe the alert
+recipient to the SNS topic from `dnssec_alert_topic_arn` in us-east-1.
+Confirm email subscriptions to receive DNSSEC internal failure and signing
+key action alerts.
