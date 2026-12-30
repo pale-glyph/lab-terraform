@@ -1,0 +1,66 @@
+name: Terraform KMS
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "kms/**"
+      - "!kms/**/README.md"
+      - ".github/workflows/terraform-kms.yml"
+  push:
+    branches: [main]
+    paths:
+      - "kms/**"
+      - "!kms/**/README.md"
+      - ".github/workflows/terraform-kms.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan KMS Terraform with Checkov
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE/kms:/kms:ro" \
+            bridgecrew/checkov@sha256:1c5f618d66e66483f015ece1beded362239ab77ac9de6841a3c89c44b2dadfb3 \
+            -d /kms --framework terraform --compact
+
+  terraform:
+    needs: checkov
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: KMS
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-kms-${{ github.event.pull_request.number || 'main' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    defaults:
+      run:
+        working-directory: kms
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-west-2
+          role-to-assume: ${{ github.event_name == 'push' && vars.TF_APPLY_ROLE_ARN || vars.TF_PLAN_ROLE_ARN }}
+      - run: terraform init -input=false -lockfile=readonly
+      - run: terraform validate
+      - if: github.event_name == 'pull_request'
+        run: terraform plan -input=false -lock=false
+      - if: github.event_name == 'push'
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+      - if: github.event_name == 'push'
+        run: terraform apply -input=false -lock-timeout=5m tfplan

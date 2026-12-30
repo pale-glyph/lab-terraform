@@ -10,6 +10,11 @@ resource "aws_kms_key" "dnssec" {
   description              = "DNSSEC signing for paleglyph.com"
   customer_master_key_spec = "ECC_NIST_P256"
   key_usage                = "SIGN_VERIFY"
+  tags                     = { ManagedBy = "lab-terraform-bootstrap" }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -58,4 +63,11 @@ resource "aws_route53_hosted_zone_dnssec" "dns" {
 output "dnssec_ds_record" {
   description = "DS record for the paleglyph.com registrar"
   value       = aws_route53_key_signing_key.dns.ds_record
+}
+
+resource "aws_kms_alias" "dnssec" {
+  provider = aws.dnssec
+
+  name          = "alias/bootstrap/dnssec/paleglyph-com"
+  target_key_id = aws_kms_key.dnssec.key_id
 }
