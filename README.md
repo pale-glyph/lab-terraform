@@ -21,6 +21,9 @@ plan with read-only access and `-lock=false`; matching pushes to `main` generate
 and apply a fresh plan. Fork PRs skip the Terraform job. Each project has its
 own state and lock in the shared S3 bucket. Bootstrap is human-only, including
 for IAM and OIDC changes; it has no Terraform CI workflow.
+The shared bucket is also human-managed: maintainers must verify its security
+controls, access boundaries, and recovery procedure using
+[state security and recovery](docs/state-security-and-recovery.md).
 
 ## Validation
 
