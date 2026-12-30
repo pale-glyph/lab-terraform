@@ -1,35 +1,29 @@
 # Dev Lab Infrastructure on AWS
 
-This repository uses Terraform to manage AWS infrastructure for my development lab.
-The first workload is public DNS for `paleglyph.com` on Amazon Route 53.
-Contributors edit a YAML file and review the proposed DNS changes in GitHub Actions.
-A push to `main` that matches the workflow filters generates and applies a fresh plan.
+This repository uses Terraform to manage development-lab infrastructure. Its
+first workload is public DNS for `paleglyph.com`; it also provisions workload
+AWS KMS keys.
 
-A human administrator runs bootstrap to provision the resources GitHub Actions needs
-across the repository as new workloads are added. To prevent privilege escalation,
-workflows cannot modify their own IAM roles, policies or OIDC trust settings.
+## Architecture and ownership
 
-| Project | Scope | Who runs it |
+| Root | Manages | Owner and deployment |
 | --- | --- | --- |
-| [DNS](dns/README.md) | Protected hosted zone and records defined in [config.yaml](dns/config.yaml) | GitHub Actions deploys records. An administrator manages zone settings. |
-| [KMS](kms/README.md) | Symmetric keys and aliases defined in [config.yaml](kms/config.yaml) | GitHub Actions |
-| [Bootstrap](bootstrap/README.md) | Shared resources for GitHub Actions, including OIDC trust, IAM roles and policies | A human administrator |
+| [DNS](dns/README.md) | Records in the existing protected Route 53 zone | GitHub Actions deploys records; an administrator manages zone settings and DNSSEC. |
+| [KMS](kms/README.md) | Symmetric keys and aliases in `eu-west-2` | GitHub Actions manages configured keys; an administrator manages consumer access. |
+| [Bootstrap](bootstrap/README.md) | GitHub OIDC provider, CI roles and policies, DNSSEC, monitoring, and budget alerts | Human administrator only; never run by CI. |
 
-The [DNS](.github/workflows/terraform-dns.yml) and [KMS](.github/workflows/terraform-kms.yml)
-workflows select separate plan and apply roles. Same-repository pull requests
-plan with read-only access and `-lock=false`; matching pushes to `main` generate
-and apply a fresh plan. Fork PRs skip the Terraform job. Each project has its
-own state and lock in the shared S3 bucket. Bootstrap is human-only, including
-for IAM and OIDC changes; it has no Terraform CI workflow.
-The shared bucket is also human-managed: maintainers must verify its security
-controls, access boundaries, and recovery procedure using
-[state security and recovery](docs/state-security-and-recovery.md).
+DNS and KMS use separate state and lock objects in the existing,
+human-managed S3 bucket. Bootstrap has its own state in that bucket. CI roles
+are restricted to their workload and cannot administer IAM or bootstrap state.
+See [state security and recovery](docs/state-security-and-recovery.md) for the
+bucket ownership, access boundaries, and recovery procedures.
 
-## Validation
+## Getting started
 
-For each changed root (`bootstrap`, `dns`, or `kms`), run from the repository
-root using Terraform 1.10 or later within 1.x:
+Choose a Terraform root and follow its guide to edit configuration, validate
+changes, and review or deploy them:
 
+<<<<<<< HEAD
 ```sh
 terraform -chdir=dns fmt -check -recursive
 terraform -chdir=dns init -backend=false -lockfile=readonly
@@ -58,9 +52,22 @@ does not revoke a credential. For a confirmed false positive or a remediated
 historical finding that still blocks the scan, review a narrowly scoped
 fingerprint in `.gitleaksignore` with a rationale; do not commit secret values
 or an unredacted baseline. Inline `gitleaks:allow` comments are ignored by CI.
+=======
+| Guide | Configuration |
+| --- | --- |
+| [DNS](dns/README.md) | [`dns/config.yaml`](dns/config.yaml) |
+| [KMS](kms/README.md) | [`kms/config.yaml`](kms/config.yaml) |
+| [Bootstrap](bootstrap/README.md) | Human-operated AWS identity and access setup |
 
-## Maintainer configuration checklist
+Before relying on repository controls, review the
+[repository governance guide](docs/repository-governance.md). It documents
+maintainer-configured protections and required-check limitations; these are
+not all implemented by repository code.
+>>>>>>> origin/main
 
+## Documentation
+
+<<<<<<< HEAD
 These are **human configuration and verification tasks**, not guarantees supplied
 by this repository. Do not change live GitHub settings or AWS trust without
 approval. GitHub feature availability and bypass semantics depend on the plan
@@ -154,3 +161,10 @@ and ruleset; verify them before relying on them.
   role assumptions, including unapproved fork and modified workflow PRs and
   non-main pushes, without exposing token contents. Restrict changes to these settings
   and AWS policies to authorized administrators.
+=======
+- [Repository governance and maintainer configuration](docs/repository-governance.md)
+- [Terraform state security and recovery](docs/state-security-and-recovery.md)
+- [Bootstrap setup, monitoring, budget, and DNSSEC operations](bootstrap/README.md)
+- [DNS configuration and deployment](dns/README.md)
+- [KMS configuration and deployment](kms/README.md)
+>>>>>>> origin/main

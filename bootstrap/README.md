@@ -6,6 +6,12 @@ This project configures the AWS identity provider and IAM roles used by the
 runs it initially and whenever trust or permissions change. GitHub Actions does
 not run bootstrap.
 
+Use the [administrator setup](#administrator-setup) for prerequisites and
+initial provisioning, then consult the [monthly budget](#monthly-account-budget),
+[DNS monitoring](#dns-monitoring), or [DNSSEC operations](#dnssec-operations)
+runbook as needed. Review the [repository governance guide](../docs/repository-governance.md)
+for GitHub-side controls that must be configured and verified separately.
+
 ## Access boundaries
 
 Configure AWS GitHub OIDC with audience `sts.amazonaws.com` and set these
@@ -16,9 +22,9 @@ template with `use_default: false` and `include_claim_keys` in this order: `repo
 `environment`, `event_name`, `ref`. This setting affects all workflows in the repository.
 The subject prefix is `repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS`.
 KMS uses the same subject format with `environment:KMS`. The plan subject
-does not distinguish fork PRs; see the root
-[maintainer checklist](../README.md#maintainer-configuration-checklist) for
-environment and repository controls.
+does not distinguish fork PRs; see the
+[repository governance guide](../docs/repository-governance.md) for environment
+and repository controls.
 
 | Variable | Trusted OIDC subject suffix | Route 53 access |
 | --- | --- | --- |
