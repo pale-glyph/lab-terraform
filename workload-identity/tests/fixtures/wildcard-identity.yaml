@@ -1,0 +1,6 @@
+roles:
+  bad-identity:
+    description: Invalid wildcard identity
+    namespace: flux-system
+    service_account: "*"
+    permissions: []

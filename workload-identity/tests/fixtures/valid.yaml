@@ -1,0 +1,8 @@
+roles:
+  flux-sops:
+    description: Flux secret decryption test role
+    namespace: flux-system
+    service_account: sops-decryptor
+    permissions:
+      - type: kms-decrypt
+        key: sops
