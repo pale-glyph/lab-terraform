@@ -88,13 +88,13 @@ historical finding that still blocks the scan, review a narrowly scoped
 fingerprint in `.gitleaksignore` with a rationale; do not commit secret values
 or an unredacted baseline. Inline `gitleaks:allow` comments are ignored by CI.
 
-The required-check strategy must require successful `Security` / `zizmor` and
-`Quality` / `terraform` and `secrets` checks on every PR. For applicable DNS
-or KMS changes, require the corresponding workflow's `checkov` and `terraform`
-jobs, including a successful plan. For workload-identity changes, require its
-`checkov` and credential-free `terraform` jobs; no AWS plan is run by CI. See
-the repository governance guide for path-filter, fork, skipped-job, and
-trusted-check requirements.
+Configure these five stable Actions job checks as required in branch
+protection/rulesets: `quality-required`, `security-required`,
+`terraform-dns-required`, `terraform-kms-required`, and
+`terraform-workload-identity-required`. See the repository governance guide for
+the test matrix, fork-PR reproduction process, and limitations: PR-controlled
+workflow definitions are not an independently enforced trust boundary, so
+workflow review and CODEOWNERS guidance remain necessary.
 
 ## Documentation
 

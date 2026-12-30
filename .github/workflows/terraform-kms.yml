@@ -5,10 +5,6 @@ on:
     - cron: "17 7 * * 1"
   pull_request:
     branches: [main]
-    paths:
-      - "kms/**"
-      - "!kms/**/README.md"
-      - ".github/workflows/terraform-kms.yml"
   push:
     branches: [main]
     paths:
@@ -20,7 +16,26 @@ permissions:
   contents: read
 
 jobs:
+  pr-applicability:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      applicable: ${{ steps.paths.outputs.applicable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/terraform-pr-applicability.sh kms "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT"
+
   checkov:
+    needs: pr-applicability
+    if: always() && (github.event_name != 'pull_request' || (needs.pr-applicability.result == 'success' && needs.pr-applicability.outputs.applicable == 'true'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,8 +48,8 @@ jobs:
             -d /kms --framework terraform --compact
 
   terraform:
-    needs: checkov
-    if: github.event_name == 'push' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: [pr-applicability, checkov]
+    if: always() && needs.checkov.result == 'success' && (github.event_name == 'push' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && needs.pr-applicability.result == 'success' && needs.pr-applicability.outputs.applicable == 'true' && github.event.pull_request.head.repo.full_name == github.repository))
     permissions:
       contents: read
       id-token: write
@@ -83,3 +98,42 @@ jobs:
         run: terraform plan -input=false -lock-timeout=5m -out=tfplan
       - if: github.event_name == 'push'
         run: terraform apply -input=false -lock-timeout=5m tfplan
+
+  required:
+    name: terraform-kms-required
+    if: always() && github.event_name == 'pull_request'
+    needs: [pr-applicability, checkov, terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require applicable KMS checks
+        env:
+          APPLICABILITY_RESULT: ${{ needs.pr-applicability.result }}
+          APPLICABLE: ${{ needs.pr-applicability.outputs.applicable }}
+          CHECKOV_RESULT: ${{ needs.checkov.result }}
+          TERRAFORM_RESULT: ${{ needs.terraform.result }}
+          TRUSTED_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "$APPLICABILITY_RESULT" != success ]; then
+            echo "::error::KMS applicability detection did not succeed (result=$APPLICABILITY_RESULT)."
+            exit 1
+          fi
+          if [ "$APPLICABLE" != true ]; then
+            if [ "$CHECKOV_RESULT" = skipped ] && [ "$TERRAFORM_RESULT" = skipped ]; then
+              echo "KMS changes are not applicable; path detection succeeded."
+              exit 0
+            fi
+            echo "::error::Inapplicable KMS jobs had unexpected results (checkov=$CHECKOV_RESULT, terraform=$TERRAFORM_RESULT)."
+            exit 1
+          fi
+          if [ "$CHECKOV_RESULT" != success ]; then
+            echo "::error::KMS Checkov did not succeed (result=$CHECKOV_RESULT)."
+            exit 1
+          fi
+          if [ "$TERRAFORM_RESULT" != success ]; then
+            if [ "$TRUSTED_PR" != true ] && [ "$TERRAFORM_RESULT" = skipped ]; then
+              echo "::error::Applicable fork KMS changes cannot run the credentialed plan. Follow the maintainer reproduction procedure."
+            else
+              echo "::error::KMS Terraform validation and plan did not succeed (result=$TERRAFORM_RESULT)."
+            fi
+            exit 1
+          fi

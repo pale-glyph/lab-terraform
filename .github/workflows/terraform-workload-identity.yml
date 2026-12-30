@@ -5,11 +5,6 @@ on:
     - cron: "41 7 * * 1"
   pull_request:
     branches: [main]
-    paths:
-      - "workload-identity/**"
-      - "!workload-identity/**/README.md"
-      - ".github/workflows/terraform-workload-identity.yml"
-      - ".github/workflows/quality.yml"
   push:
     branches: [main]
     paths:
@@ -27,7 +22,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  pr-applicability:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      applicable: ${{ steps.paths.outputs.applicable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/terraform-pr-applicability.sh workload-identity "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT"
+
   checkov:
+    needs: pr-applicability
+    if: always() && (github.event_name != 'pull_request' || (needs.pr-applicability.result == 'success' && needs.pr-applicability.outputs.applicable == 'true'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,7 +54,8 @@ jobs:
             -d /workload-identity --framework terraform --compact
 
   terraform:
-    needs: checkov
+    needs: [pr-applicability, checkov]
+    if: always() && needs.checkov.result == 'success' && (github.event_name != 'pull_request' || (needs.pr-applicability.result == 'success' && needs.pr-applicability.outputs.applicable == 'true'))
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -56,3 +71,33 @@ jobs:
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform test -no-color
+
+  required:
+    name: terraform-workload-identity-required
+    if: always() && github.event_name == 'pull_request'
+    needs: [pr-applicability, checkov, terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require applicable workload identity checks
+        env:
+          APPLICABILITY_RESULT: ${{ needs.pr-applicability.result }}
+          APPLICABLE: ${{ needs.pr-applicability.outputs.applicable }}
+          CHECKOV_RESULT: ${{ needs.checkov.result }}
+          TERRAFORM_RESULT: ${{ needs.terraform.result }}
+        run: |
+          if [ "$APPLICABILITY_RESULT" != success ]; then
+            echo "::error::Workload identity applicability detection did not succeed (result=$APPLICABILITY_RESULT)."
+            exit 1
+          fi
+          if [ "$APPLICABLE" != true ]; then
+            if [ "$CHECKOV_RESULT" = skipped ] && [ "$TERRAFORM_RESULT" = skipped ]; then
+              echo "Workload identity changes are not applicable; path detection succeeded."
+              exit 0
+            fi
+            echo "::error::Inapplicable workload identity jobs had unexpected results (checkov=$CHECKOV_RESULT, terraform=$TERRAFORM_RESULT)."
+            exit 1
+          fi
+          if [ "$CHECKOV_RESULT" != success ] || [ "$TERRAFORM_RESULT" != success ]; then
+            echo "::error::Applicable workload identity checks did not all succeed (checkov=$CHECKOV_RESULT, terraform=$TERRAFORM_RESULT)."
+            exit 1
+          fi
