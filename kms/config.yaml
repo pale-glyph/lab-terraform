@@ -1,1 +1,3 @@
-keys: {}
+keys:
+  sops:
+    description: Homelab GitOps secret encryption
