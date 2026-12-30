@@ -27,37 +27,76 @@ ruleset; verify them before relying on them.
 
 ## Required checks
 
-- [ ] Require a stable, always-reported PR gate from a trusted GitHub App or
-  independently enforced required workflow whose definition and status cannot
-  be changed or impersonated by the PR. Bind the required check to its expected
-  source where supported. This gate is **not implemented in this repository**.
-  Until it is configured and tested, manually review the applicable results
-  and do not treat the current workflows as an equivalent fail-closed gate.
-- [ ] The gate must evaluate the current PR head/merge commit and relevant
-  changed paths, including renames and workflow changes, and fail closed for
-  missing, pending, cancelled, failed or unexpectedly skipped checks. Require
-  successful `Security` / `zizmor` on every PR; for applicable DNS or KMS
-  changes require the corresponding workflow's `checkov` and `terraform`
-  jobs, including a successful plan. Identify checks by workflow and source,
-  not just job name: both Terraform workflows use `checkov` and `terraform`.
-  The gate must also ensure the checks actually ran under trusted definitions:
-  PR-modified workflows can report success without performing the checks.
-  Run checks from independently enforced trusted definitions, or fail closed
-  when their integrity cannot be established. Require human validation and
-  review of bootstrap changes.
-- [ ] Account for the actual filters: DNS and KMS workflows run for their
-  respective root except README-only changes, or their own workflow file;
-  Security runs on every PR. A workflow skipped by a path filter can leave a
-  required check pending, while a skipped job can be treated as successful.
-  An intentionally inapplicable check may pass only after the trusted gate
-  establishes it is inapplicable; fork PRs affecting DNS or KMS must not pass
-  merely because their Terraform job was skipped. After trusted review, a
-  maintainer may reproduce the change on a same-repository branch and obtain
-  the required checks and plan there. Do not run untrusted fork workflows with
-  privileged credentials.
-- [ ] Exercise the gate on unrelated, DNS, KMS, workflow-only and fork PRs,
-  plus failing, cancelled, missing and skipped jobs; verify only a genuinely
-  inapplicable check passes without running and applicable failures block merge.
+- [ ] **Independent enforcement is not configured by this repository.** The
+  reference policy in `scripts/pr_gate_policy.py` and its tests specify
+  fail-closed behavior; they do not authenticate GitHub evidence, protect their
+  own definition, or create a required status. Do not require the same-repo
+  `Quality`, `Security`, or Terraform workflow checks as proof of enforcement:
+  PRs can modify those workflow definitions.
+- [ ] Before enabling merges, configure a `main` branch ruleset (or equivalent
+  branch protection) to require PRs and a stable `Trusted PR gate / evaluate`
+  check from its expected GitHub App. The trusted gate must be administered
+  outside this PR's control—for example, an organization ruleset requiring a
+  workflow from a separately protected repository, if that feature is
+  available on the organization's GitHub plan, or a separately administered
+  GitHub App. Restrict changes to that workflow/App, ruleset and check
+  publisher to authorized administrators. A local workflow, reusable workflow
+  called from a PR-modifiable file, or same-repository check without a bound
+  trusted source is not independent enforcement. Verify required-workflow
+  support and bypass semantics for the actual plan; if unavailable, use the
+  external App or keep merges blocked.
+- [ ] Configure the trusted gate to inspect the current PR revision and both
+  old and new names for renames. It must use only its trusted definition to
+  run credential-free Quality (format/lint/validate, including bootstrap, and
+  secret scanning) and Security (`zizmor`) for every PR. Require, by workflow
+  identity as well as job name, DNS `checkov` and `terraform` (successful
+  read-only plan) for non-README DNS changes or
+  `.github/workflows/terraform-dns.yml`; similarly require KMS checks for
+  applicable KMS changes. Bootstrap remains human-plan/apply only; its
+  configuration still receives Quality validation and human review.
+- [ ] Accept only evidence for the current PR revision from the expected
+  trusted publisher, based on definitions whose integrity the gate has
+  verified. Missing, pending, cancelled, failed, skipped, duplicate/ambiguous,
+  wrong-source, wrong-revision, or untrusted-definition evidence fails closed.
+  An inapplicable DNS/KMS pair may pass only when the trusted gate establishes
+  inapplicability from the complete changed-file list. The executable policy
+  reference rejects missing or non-success statuses and distinguishes checks
+  by workflow path, job, source, and head SHA; it also requires independent
+  code-owner review for changed workflow definitions.
+- [ ] Keep fork PR checks credential-free with read-only tokens; never use
+  `pull_request_target` to execute PR code or expose credentials. A DNS/KMS
+  fork PR cannot pass on the expected skipped Terraform job: require trusted
+  review, then a same-repository execution of the reviewed revision where the
+  protected DNS/KMS environment and AWS OIDC trust permit the read-only plan.
+  Verify that the plan corresponds to the reviewed diff and do not run
+  untrusted code with elevated credentials. Checkov and all static checks can
+  run in the credential-free gate.
+- [ ] Exact operator verification before relying on enforcement:
+  1. Confirm the ruleset targets `main`, requires PRs, disallows deletion and
+     force pushes, and requires the source-bound `Trusted PR gate / evaluate`
+     status. Ensure administrators and maintainers cannot bypass required
+     checks or alter the gate without an audited, authorized change.
+  2. Require CODEOWNERS review for workflow, bootstrap, and policy changes;
+     require at least one independent approval, dismiss stale approvals, and
+     resolve conversations. Confirm authors cannot approve their own PR.
+  3. Test unrelated, DNS, KMS, README-only, bootstrap, workflow-only, renamed,
+     and fork PRs. Inject/observe missing, pending, failed, cancelled, skipped,
+     wrong-source, and wrong-revision checks; only accurately determined
+     inapplicable root checks may pass without running.
+  4. Verify DNS/KMS environment reviewers, allowed refs, OIDC claims, and
+     role scopes independently against `bootstrap/README.md`. Confirm plan
+     roles remain read-only and no PR workflow can use apply or IAM access.
+  5. Confirm protection and gate behavior after a ruleset/workflow update and
+     after a check publisher outage. A missing or unavailable gate must block.
+- [ ] **Single-maintainer and plan limitation:** CODEOWNERS does not supply an
+  independent reviewer, and a solo maintainer cannot satisfy an independent
+  approval requirement. Do not silently relax review or use an unscoped
+  bypass. Obtain a second reviewer, or document and audit a narrowly scoped
+  PR-only exception only if GitHub supports it without allowing direct pushes,
+  disabling checks, or bypassing environments. If neither independent
+  enforcement nor an independent reviewer is available, the explicit
+  alternative is to leave merges blocked; any exceptional maintainer approval
+  must be manual, documented, and must not be represented as a passing gate.
 
 ## Environments, forks and AWS trust
 

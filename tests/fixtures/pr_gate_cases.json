@@ -1,0 +1,52 @@
+[
+  {
+    "name": "unrelated path",
+    "changed_files": ["README.md"],
+    "applicable_roots": [],
+    "workflow_changed": false,
+    "is_fork": false,
+    "workflow_reviewed": false,
+    "expected_issue": null
+  },
+  {
+    "name": "DNS rename out of root",
+    "changed_files": [
+      {
+        "filename": "bootstrap/dns-record.tf",
+        "previous_filename": "dns/records.tf"
+      }
+    ],
+    "applicable_roots": ["dns"],
+    "workflow_changed": false,
+    "is_fork": false,
+    "workflow_reviewed": false,
+    "expected_issue": null
+  },
+  {
+    "name": "DNS README only",
+    "changed_files": ["dns/README.md"],
+    "applicable_roots": [],
+    "workflow_changed": false,
+    "is_fork": false,
+    "workflow_reviewed": false,
+    "expected_issue": null
+  },
+  {
+    "name": "workflow definition changed",
+    "changed_files": [".github/workflows/quality.yml"],
+    "applicable_roots": [],
+    "workflow_changed": true,
+    "is_fork": false,
+    "workflow_reviewed": false,
+    "expected_issue": "workflow changes require independent code-owner review"
+  },
+  {
+    "name": "fork changes KMS",
+    "changed_files": ["kms/key.tf"],
+    "applicable_roots": ["kms"],
+    "workflow_changed": false,
+    "is_fork": true,
+    "workflow_reviewed": false,
+    "expected_issue": "fork changes to kms require reviewed same-repository plan execution"
+  }
+]

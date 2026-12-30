@@ -78,11 +78,14 @@ historical finding that still blocks the scan, review a narrowly scoped
 fingerprint in `.gitleaksignore` with a rationale; do not commit secret values
 or an unredacted baseline. Inline `gitleaks:allow` comments are ignored by CI.
 
-The required-check strategy must require successful `Security` / `zizmor` and
-`Quality` / `terraform` and `secrets` checks on every PR. For applicable DNS
-or KMS changes, require the corresponding workflow's `checkov` and `terraform`
-jobs, including a successful plan. See the repository governance guide for
-path-filter, fork, skipped-job, and trusted-check requirements.
+These repository workflows do not independently enforce merge eligibility:
+their definitions can be changed by a PR. The tested policy reference in
+`scripts/pr_gate_policy.py` documents the check selection and fail-closed
+behavior expected from a separately administered gate; it does not itself
+authenticate evidence or create a required check. See the repository
+governance guide for the exact human-managed settings, fork and workflow
+handling, and the explicit merge-blocking alternative until trusted enforcement
+is configured and verified.
 
 ## Documentation
 
