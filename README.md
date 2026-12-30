@@ -31,15 +31,33 @@ For each changed root (`bootstrap`, `dns`, or `kms`), run from the repository
 root using Terraform 1.10 or later within 1.x:
 
 ```sh
-terraform -chdir=dns fmt -check
+terraform -chdir=dns fmt -check -recursive
 terraform -chdir=dns init -backend=false -lockfile=readonly
 terraform -chdir=dns validate
 ```
 
 Replace `dns` with the changed root. These checks do not access remote state or
-apply changes. Do not commit credentials, state, saved plans or `.terraform`
-directories; commit provider lock files only when intentionally changing provider
-versions. An administrator reviews and runs bootstrap separately.
+apply changes. For bootstrap, an administrator runs them locally; CI never
+executes Terraform against bootstrap. Do not commit credentials, state, saved
+plans or `.terraform` directories; commit provider lock files only when
+intentionally changing provider versions.
+
+The [Quality workflow](.github/workflows/quality.yml) runs on every PR, including
+forks, and on pushes to `main`. Without AWS credentials or an OIDC token, it
+checks formatting recursively, runs TFLint's bundled Terraform rules, and
+initializes and validates DNS and KMS with their committed provider locks and
+backends disabled. TFLint complements Checkov with Terraform-language and
+maintenance checks rather than adding another cloud-security ruleset.
+
+Gitleaks scans the checked-out tree and the full history reachable from the
+checked-out commit, not just the PR diff. Findings are redacted in logs and no
+report artifact is uploaded. Treat any real finding, including a historical
+one, as compromised: revoke or rotate the credential and remove it from the
+current tree. Coordinate any history cleanup separately; rewriting history alone
+does not revoke a credential. For a confirmed false positive or a remediated
+historical finding that still blocks the scan, review a narrowly scoped
+fingerprint in `.gitleaksignore` with a rationale; do not commit secret values
+or an unredacted baseline. Inline `gitleaks:allow` comments are ignored by CI.
 
 ## Maintainer configuration checklist
 
@@ -78,10 +96,11 @@ and ruleset; verify them before relying on them.
 - [ ] The gate must evaluate the current PR head/merge commit and relevant
   changed paths, including renames and workflow changes, and fail closed for
   missing, pending, cancelled, failed or unexpectedly skipped checks. Require
-  successful `Security` / `zizmor` on every PR; for applicable DNS or KMS
-  changes require the corresponding workflow's `checkov` and `terraform`
-  jobs, including a successful plan. Identify checks by workflow and source,
-  not just job name: both Terraform workflows use `checkov` and `terraform`.
+  successful `Security` / `zizmor` and `Quality` / `terraform` and `secrets`
+  on every PR; for applicable DNS or KMS changes require the corresponding
+  workflow's `checkov` and `terraform` jobs, including a successful plan.
+  Identify checks by workflow and source, not just job name: multiple
+  workflows use `terraform` and both Terraform workflows use `checkov`.
   The gate must also ensure the checks actually ran under trusted definitions:
   PR-modified workflows can report success without performing the checks.
   Run checks from independently enforced trusted definitions, or fail closed
@@ -89,8 +108,8 @@ and ruleset; verify them before relying on them.
   review of bootstrap changes.
 - [ ] Account for the actual filters: DNS and KMS workflows run for their
   respective root except README-only changes, or their own workflow file;
-  Security runs on every PR. A workflow skipped by a path filter can leave a
-  required check pending, while a skipped job can be treated as successful.
+  Security and Quality run on every PR. A workflow skipped by a path filter can
+  leave a required check pending, while a skipped job can be treated as successful.
   An intentionally inapplicable check may pass only after the trusted gate
   establishes it is inapplicable; fork PRs affecting DNS or KMS must not pass
   merely because their Terraform job was skipped. After trusted review, a
