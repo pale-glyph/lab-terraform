@@ -16,6 +16,9 @@ resource "aws_kms_key" "keys" {
   deletion_window_in_days = 30
   tags                    = { ManagedBy = "lab-terraform-kms" }
 
+  # Account administrators retain policy control. CI cannot replace the policy.
+  bypass_policy_lockout_safety_check = true
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -29,6 +32,11 @@ resource "aws_kms_key" "keys" {
 
   lifecycle {
     prevent_destroy = true
+
+    precondition {
+      condition     = data.aws_caller_identity.current.account_id == "342321351656"
+      error_message = "Account administrators in 342321351656 must retain KMS policy control."
+    }
   }
 }
 
