@@ -42,6 +42,10 @@ variable "oidc_error_caching_min_ttl_seconds" {
 }
 
 resource "aws_s3_bucket" "oidc" {
+  #checkov:skip=CKV_AWS_144:This public discovery bucket is recoverable from its version history; cross-region replication would add a second bucket and ongoing replication costs without a required DR target.
+  #checkov:skip=CKV2_AWS_62:No event consumer exists for these two manually published public documents.
+  #checkov:skip=CKV_AWS_145:Public discovery documents use the existing explicit SSE-S3 design; a customer-managed KMS key adds no needed access boundary.
+  #checkov:skip=CKV_AWS_18:There is no dedicated access-log bucket; server access logs would duplicate public request metadata and add storage cost.
   bucket        = "paleglyph-oidc-discovery-${data.aws_caller_identity.current.account_id}"
   force_destroy = false
 
@@ -127,20 +131,13 @@ resource "aws_acm_certificate" "oidc" {
 }
 
 resource "aws_route53_record" "oidc_certificate_validation" {
-  for_each = {
-    for option in aws_acm_certificate.oidc.domain_validation_options :
-    option.domain_name => {
-      name  = option.resource_record_name
-      type  = option.resource_record_type
-      value = option.resource_record_value
-    }
-  }
+  for_each = toset([local.oidc_hostname])
 
   zone_id = data.aws_route53_zone.dns.zone_id
-  name    = each.value.name
-  type    = each.value.type
+  name    = one(aws_acm_certificate.oidc.domain_validation_options).resource_record_name
+  type    = one(aws_acm_certificate.oidc.domain_validation_options).resource_record_type
   ttl     = 60
-  records = [each.value.value]
+  records = [one(aws_acm_certificate.oidc.domain_validation_options).resource_record_value]
 }
 
 resource "aws_acm_certificate_validation" "oidc" {
@@ -178,6 +175,13 @@ resource "aws_cloudfront_cache_policy" "oidc" {
 }
 
 resource "aws_cloudfront_distribution" "oidc" {
+  #checkov:skip=CKV_AWS_305:The root path intentionally serves no document; this origin exposes only the two exact OIDC metadata paths.
+  #checkov:skip=CKV_AWS_374:OIDC metadata must be globally reachable by relying parties; restricting viewer geography would break issuer discovery.
+  #checkov:skip=CKV_AWS_310:There is one private S3 origin and no second origin to fail over to; S3 and CloudFront provide the intended hosting availability.
+  #checkov:skip=CKV_AWS_68:This distribution serves fixed public JSON over HTTPS with GET/HEAD only and has no user-controlled content or dynamic application to protect with WAF.
+  #checkov:skip=CKV_AWS_86:No access-log destination is provisioned; logging public metadata requests would add storage cost and retain client request metadata.
+  #checkov:skip=CKV2_AWS_47:There is no attached WAF because this static public JSON origin has no dynamic application surface.
+  #checkov:skip=CKV2_AWS_32:The origin serves fixed public JSON over HTTPS with no browser UI or user-supplied content, so a response headers policy is not needed.
   enabled         = true
   is_ipv6_enabled = true
   comment         = "Public OIDC discovery hosting for paleglyph.com."

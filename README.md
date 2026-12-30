@@ -72,10 +72,13 @@ The [Quality workflow](.github/workflows/quality.yml) runs on every PR, includin
 forks, and on pushes to `main`. Without AWS credentials or an OIDC token, it
 checks formatting recursively, runs TFLint's bundled Terraform rules, and
 initializes and validates bootstrap, DNS, KMS, and workload-identity with
-their committed provider locks and backends disabled. This is
-credential-free static validation only;
-bootstrap plans and applies remain human-operated. TFLint complements Checkov
-with Terraform-language and maintenance checks rather than adding another
+their committed provider locks and backends disabled. It also runs mocked
+configuration-regression tests for bootstrap and workload identity. This is
+credential-free static validation only; bootstrap plans and applies remain
+human-operated. The Security workflow scans bootstrap with the same pinned
+Checkov image used for the other Terraform roots; that job contributes to the
+existing `security-required` PR check. TFLint complements Checkov with
+Terraform-language and maintenance checks rather than adding another
 cloud-security ruleset.
 
 Gitleaks scans the checked-out tree and the full history reachable from the

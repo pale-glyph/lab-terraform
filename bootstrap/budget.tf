@@ -3,8 +3,9 @@ locals {
 }
 
 resource "aws_sns_topic" "budget" {
-  provider = aws.dnssec
-  name     = "lab-budget-alerts"
+  provider          = aws.dnssec
+  name              = "lab-budget-alerts"
+  kms_master_key_id = "alias/aws/sns"
 }
 
 resource "aws_sns_topic_policy" "budget" {

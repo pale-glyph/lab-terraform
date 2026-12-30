@@ -6,6 +6,12 @@ This project configures the AWS identity provider and IAM roles used by the
 runs it initially and whenever trust or permissions change. GitHub Actions does
 not run bootstrap.
 
+Every pull request runs credential-free formatting, TFLint, backend-disabled
+initialization, validation, a mocked-provider regression test, and Checkov for
+this root. These checks do not authenticate to AWS, read bootstrap state, or
+plan/apply changes. Only an administrator performs the bootstrap plan and apply
+described below.
+
 Use the [administrator setup](#administrator-setup) for prerequisites and
 initial provisioning, then consult the [monthly budget](#monthly-account-budget),
 [DNS monitoring](#dns-monitoring), or [DNSSEC operations](#dnssec-operations)
@@ -107,8 +113,9 @@ Kubernetes API content, or other objects.
 
 1. A human administrator reviews the bootstrap configuration and its proposed
    changes, then runs the existing manual bootstrap deployment procedure below.
-   The workflow only formats/lints/validates bootstrap offline; it never
-   accesses AWS or runs a bootstrap plan/apply.
+   CI's formatting, lint, validation, regression-test, and Checkov checks are
+   static only; CI never authenticates to AWS, reads bootstrap state, or runs a
+   bootstrap plan/apply.
 2. The apply creates the bucket, ACM DNS validation records, waits for ACM
    issuance, then creates the distribution and Route 53 aliases. It does not
    publish any document. Check the `oidc_issuer_url`, `oidc_bucket_name`,
