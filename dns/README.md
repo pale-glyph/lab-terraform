@@ -52,3 +52,16 @@ terraform -chdir=dns validate
 ```
 
 Review the pull request plan to check how Terraform interprets the YAML.
+
+## Troubleshooting
+
+- For YAML or Terraform validation errors, check the `records` mapping and run
+  the local checks above. Record names are relative to the configured zone;
+  use `@` for the apex.
+- Review the plan before merge to confirm the intended name, type, TTL, and
+  values. If an apply cannot find the zone or update a record, ask an
+  administrator to verify the existing public zone and the DNS apply role's
+  access; do not broaden CI permissions as a workaround.
+- For query logging, DNSSEC, registrar DS records, or alert delivery, follow
+  the [bootstrap operational runbooks](../bootstrap/README.md). For state
+  access or recovery, use the [state security guide](../docs/state-security-and-recovery.md).
