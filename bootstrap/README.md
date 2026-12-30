@@ -1,0 +1,61 @@
+# Bootstrap GitHub Actions access
+
+This project configures the AWS identity provider and two IAM roles used by the
+[DNS workflow](../.github/workflows/terraform-dns.yml). A human administrator runs
+it initially and whenever trust or permissions change. GitHub Actions runs only
+the [DNS project](../dns/README.md).
+
+## Access boundaries
+
+Configure AWS GitHub OIDC with audience `sts.amazonaws.com` and set these
+GitHub Actions repository variables to separate IAM role ARNs.
+
+The workflow uses the DNS environment. Configure the repository OIDC subject
+template with `use_default: false` and `include_claim_keys` in this order: `repo`,
+`environment`, `event_name`, `ref`. This setting affects all workflows in the repository.
+The subject prefix is `repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS`.
+
+| Variable | Trusted OIDC subject suffix | Route 53 access |
+| --- | --- | --- |
+| TF_PLAN_ROLE_ARN | `:event_name:pull_request:ref:refs/pull/*/merge` | Read only |
+| TF_APPLY_ROLE_ARN | `:event_name:push:ref:refs/heads/main` | Read and manage DNS |
+
+Both roles can list the bucket and read
+`state/lab` and `state/lab.tflock`. Only the apply role can write state
+and create or delete the lock. The workflow runs plans with `-lock=false`.
+
+Both roles explicitly deny access to IAM resources, `state/bootstrap` and
+`state/bootstrap.tflock`. Keep bucket policy grants to CI scoped to the DNS
+objects above. The apply role can change records only in the existing public
+zone that [main.tf](main.tf) looks up by name.
+
+## Administrator setup
+
+Use Terraform 1.10 or later within the 1.x series and an administrator profile
+with permissions to manage IAM, read the hosted zone and access bootstrap state.
+The account must have exactly one public `paleglyph.com` zone and the
+human-managed bucket named in [terraform.tf](terraform.tf) must already exist.
+Run these commands from the repository root.
+
+```sh
+export AWS_PROFILE=admin
+terraform -chdir=bootstrap init
+```
+
+If the account already has the GitHub OIDC provider, import it after init
+and review its existing audiences before applying, since other repositories
+may share it.
+
+```sh
+terraform -chdir=bootstrap import aws_iam_openid_connect_provider.github arn:aws:iam::342321351656:oidc-provider/token.actions.githubusercontent.com
+```
+
+Review the proposed changes before approving the apply.
+
+```sh
+terraform -chdir=bootstrap apply
+```
+
+Copy both ARNs from the `github_actions_variables` output into the repository
+variables listed above. Verify the new roles in the DNS workflow before
+retiring any previous CI roles.

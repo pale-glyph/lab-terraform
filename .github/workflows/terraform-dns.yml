@@ -3,10 +3,16 @@ name: Terraform DNS
 on:
   pull_request:
     branches: [main]
-    paths: ["dns/**", ".github/workflows/terraform-dns.yml"]
+    paths:
+      - "dns/**"
+      - "!dns/**/README.md"
+      - ".github/workflows/terraform-dns.yml"
   push:
     branches: [main]
-    paths: ["dns/**", ".github/workflows/terraform-dns.yml"]
+    paths:
+      - "dns/**"
+      - "!dns/**/README.md"
+      - ".github/workflows/terraform-dns.yml"
 
 permissions:
   contents: read

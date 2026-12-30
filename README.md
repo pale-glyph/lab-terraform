@@ -1,53 +1,17 @@
-# lab-terraform
-Terraform for Dev Lab
+# Dev Lab Infrastructure on AWS
 
-## GitHub Actions
+This repository uses Terraform to manage AWS infrastructure for my development lab.
+The first workload is public DNS for `paleglyph.com` on Amazon Route 53.
+Contributors edit a YAML file and review the proposed DNS changes in GitHub Actions.
+A push to `main` that matches the workflow filters generates and applies a fresh plan.
 
-Same-repository pull requests targeting main show the DNS plan in the Actions log.
-Every push to main, including a merge, creates and applies a fresh plan.
-Require pull requests on main to restrict deployment to merges.
+A human administrator runs bootstrap to provision the resources GitHub Actions needs
+across the repository as new workloads are added. To prevent privilege escalation,
+workflows cannot modify their own IAM roles, policies or OIDC trust settings.
 
-Configure AWS GitHub OIDC with audience `sts.amazonaws.com` and set these
-GitHub Actions repository variables to separate IAM role ARNs.
-
-The workflow uses the DNS environment. Configure the repository OIDC subject
-template with `use_default: false` and `include_claim_keys` in this order: `repo`,
-`environment`, `event_name`, `ref`. This setting affects all workflows in the repository.
-The subject prefix is `repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS`.
-
-| Variable | Trusted OIDC subject suffix | Route 53 access |
+| Project | Scope | Who runs it |
 | --- | --- | --- |
-| TF_PLAN_ROLE_ARN | `:event_name:pull_request:ref:refs/pull/*/merge` | Read only |
-| TF_APPLY_ROLE_ARN | `:event_name:push:ref:refs/heads/main` | Read and manage DNS |
+| [DNS](dns/README.md) | Protected hosted zone and records defined in [config.yaml](dns/config.yaml) | GitHub Actions deploys records. An administrator manages zone settings. |
+| [Bootstrap](bootstrap/README.md) | Shared resources for GitHub Actions, including OIDC trust, IAM roles and policies | A human administrator |
 
-Both roles can list the bucket and read
-`state/lab` and `state/lab.tflock`. Only the apply role can write state
-and create or delete the lock. The workflow runs plans with `-lock=false`.
-
-## Bootstrap
-
-Run this once and for subsequent IAM changes using the human administrator
-profile with root-level permissions. The S3 bucket must already exist and
-the account must have a unique public paleglyph.com zone. Bootstrap uses
-state/bootstrap in the same bucket. Keep bucket policy grants to CI scoped
-to the DNS objects described above.
-
-```sh
-export AWS_PROFILE=admin
-terraform -chdir=bootstrap init
-terraform -chdir=bootstrap apply
-```
-
-If the account already has the GitHub OIDC provider, import it after init
-and review its existing audiences before applying, since other repositories
-may share it.
-
-```sh
-terraform -chdir=bootstrap import aws_iam_openid_connect_provider.github arn:aws:iam::342321351656:oidc-provider/token.actions.githubusercontent.com
-```
-
-Copy the two github_actions_variables output values into the repository's
-Actions variables. Retire any previous CI roles after switching. Both roles
-explicitly deny access to IAM resources and the bootstrap state and lock.
-The apply role can change records only in the existing zone. Run hosted
-zone configuration changes as an administrator.
+The [DNS workflow](.github/workflows/terraform-dns.yml) uses separate AWS roles for pull requests and deployments. Pull requests can preview changes with read-only access. Only the deployment role can write DNS records and update DNS state. Each project has its own state and lock in a shared S3 bucket.
