@@ -16,6 +16,7 @@ locals {
   subject_prefix = "repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS:event_name"
   subjects = {
     plan  = "${local.subject_prefix}:pull_request:ref:refs/pull/*/merge"
+    drift = "${local.subject_prefix}:schedule:ref:refs/heads/main"
     apply = "${local.subject_prefix}:push:ref:refs/heads/main"
   }
   bucket = "arn:aws:s3:::terraform-state-342321351656-eu-west-2-an"
@@ -91,6 +92,7 @@ resource "aws_iam_role_policy" "dns" {
 output "github_actions_variables" {
   value = {
     TF_PLAN_ROLE_ARN  = aws_iam_role.dns["plan"].arn
+    TF_DRIFT_ROLE_ARN = aws_iam_role.dns["drift"].arn
     TF_APPLY_ROLE_ARN = aws_iam_role.dns["apply"].arn
   }
 }

@@ -1,6 +1,8 @@
 name: Terraform KMS
 
 on:
+  schedule:
+    - cron: "17 7 * * 1"
   pull_request:
     branches: [main]
     paths:
@@ -32,7 +34,7 @@ jobs:
 
   terraform:
     needs: checkov
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
       id-token: write
@@ -55,11 +57,28 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: eu-west-2
-          role-to-assume: ${{ github.event_name == 'push' && vars.TF_APPLY_ROLE_ARN || vars.TF_PLAN_ROLE_ARN }}
+          role-to-assume: ${{ github.event_name == 'push' && vars.TF_APPLY_ROLE_ARN || github.event_name == 'schedule' && vars.TF_DRIFT_ROLE_ARN || vars.TF_PLAN_ROLE_ARN }}
       - run: terraform init -input=false -lockfile=readonly
       - run: terraform validate
       - if: github.event_name == 'pull_request'
         run: terraform plan -input=false -lock=false
+      - name: Check KMS drift
+        if: github.event_name == 'schedule'
+        shell: bash
+        run: |
+          if terraform plan -detailed-exitcode -input=false -lock=false -no-color >/dev/null 2>&1; then
+            echo "KMS drift check: no changes detected." >> "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            if [ "$status" -eq 2 ]; then
+              echo "::error::KMS drift detected. Review this run and manually run a read-only plan; plan details are intentionally suppressed."
+              echo "KMS drift detected. No plan contents were published. Review configuration and state, then manually run a read-only plan before applying." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::KMS drift check failed (Terraform exit code $status). Check access and rerun after transient AWS or state inconsistencies."
+              echo "KMS drift check failed (exit $status). No Terraform output was published. Check AWS/state access and rerun after transient inconsistencies." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          fi
       - if: github.event_name == 'push'
         run: terraform plan -input=false -lock-timeout=5m -out=tfplan
       - if: github.event_name == 'push'

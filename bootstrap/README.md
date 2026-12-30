@@ -29,16 +29,54 @@ and repository controls.
 | Variable | Trusted OIDC subject suffix | Route 53 access |
 | --- | --- | --- |
 | TF_PLAN_ROLE_ARN | `:event_name:pull_request:ref:refs/pull/*/merge` | Read only |
+| TF_DRIFT_ROLE_ARN | `:event_name:schedule:ref:refs/heads/main` | Read only |
 | TF_APPLY_ROLE_ARN | `:event_name:push:ref:refs/heads/main` | Read and manage DNS |
 
-Both roles can list the bucket and read
-`state/lab` and `state/lab.tflock`. Only the apply role can write state
-and create or delete the lock. The workflow runs plans with `-lock=false`.
+The DNS workflow uses a separate `drift` role for the weekly schedule; it
+cannot assume either the PR plan or apply role. The KMS roles use the same
+subjects with the `KMS` environment. Bootstrap outputs `TF_DRIFT_ROLE_ARN` in
+both `github_actions_variables` and `kms_github_actions_variables`.
 
-Both roles explicitly deny access to IAM resources, `state/bootstrap` and
+Each role family can list the bucket and read only its own root's state and
+lock. Only the apply role can write its root's state and create or delete its
+lock. The plan and drift roles are read-only for their workload and state.
+Workflows run read-only plans with `-lock=false`; the schedule uses
+`terraform plan -detailed-exitcode -input=false -lock=false`.
+All roles explicitly deny access to IAM resources, `state/bootstrap` and
 `state/bootstrap.tflock`. Keep bucket policy grants to CI scoped to the DNS
 objects above. The apply role can change records only in the existing public
 zone that [main.tf](main.tf) looks up by name.
+
+## Scheduled drift checks
+
+The DNS and KMS workflows check for drift every Monday at 07:17 UTC on
+`main`. A schedule is a separate, non-required operational check; it does not
+change PR-required statuses. Exit code 0 reports no changes, exit code 2
+reports drift, and every other exit is a check failure. Drift and failure runs
+fail with a generic GitHub Actions annotation and summary; Terraform output,
+including plan details, is suppressed and no plan artifact is uploaded.
+Configure maintainers to receive workflow-failure notifications in GitHub
+Actions and review the failed run's summary. For drift, manually run a
+read-only plan and review it before deciding whether to make a configuration
+change or apply anything.
+
+The check shares the Terraform job's concurrency group with `main` deployments,
+does not cancel an in-progress run, and has no apply step. It queues behind
+another run in that group; GitHub may replace a pending run with a newer run in
+the same group. `-lock=false` avoids granting or acquiring the state lock but
+cannot coordinate with out-of-band Terraform operators or other state writers;
+a plan overlapping such changes may be transient or inconsistent. If the check
+fails during an apply or reports a transient AWS/state read error, wait for the
+state to settle and rerun the workflow manually. Repeated failures require
+operator investigation.
+
+Before enabling reliance on the schedule, an administrator must apply the
+reviewed bootstrap changes, set each GitHub environment's
+`TF_DRIFT_ROLE_ARN` from its bootstrap output, and verify that the `DNS` and
+`KMS` environments permit only the intended `main` schedule deployment and
+that OIDC trust matches the exact schedule subjects above. Do not broaden plan
+or apply trust to authorize schedules. Bootstrap remains human-operated and
+must never run in CI.
 
 ## Administrator setup
 

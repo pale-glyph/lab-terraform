@@ -41,6 +41,11 @@ The apply role writes state to `state/lab` in the existing S3 bucket and
 creates and deletes `state/lab.tflock`. Deployment jobs run one at a time
 and wait up to five minutes to acquire the lock.
 
+The workflow also runs a weekly read-only drift check against `main`. Drift
+or check errors fail that scheduled run with a generic summary; plan contents
+are not published. See the [bootstrap guide](../bootstrap/README.md) for
+notifications, limitations, retries, and the administrator-led rollout.
+
 ## Local checks
 
 Use Terraform 1.10 or later within the 1.x series. Run from the repository root.
