@@ -60,6 +60,18 @@ Copy both ARNs from the `github_actions_variables` output into the repository
 variables listed above. Verify the new roles in the DNS workflow before
 retiring any previous CI roles.
 
+## Monthly account budget
+
+After applying bootstrap, open SNS in us-east-1, select the topic from
+`budget_alert_topic_arn`, create an Email subscription and confirm the
+message from AWS. The budget covers the entire account. It alerts above
+$7.50 and $15 actual spend and when the forecast exceeds $15.
+
+At $12 actual spend AWS Budgets sends an action notification and blocks
+new keys through the KMS apply role for the rest of the month. Billing
+data arrives late. Existing resources, DNS queries, logs and provisioning
+by other principals can still incur charges above $15.
+
 ## DNS monitoring
 
 Bootstrap sends public Route 53 queries to /aws/route53/paleglyph.com in
