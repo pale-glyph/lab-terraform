@@ -10,12 +10,17 @@ Require pull requests on main to restrict deployment to merges.
 Configure AWS GitHub OIDC with audience `sts.amazonaws.com` and set these
 GitHub Actions repository variables to separate IAM role ARNs.
 
-| Variable | Trusted OIDC subject | Route 53 access |
-| --- | --- | --- |
-| TF_PLAN_ROLE_ARN | `repo:OWNER/lab-terraform:pull_request` | Read only |
-| TF_APPLY_ROLE_ARN | `repo:OWNER/lab-terraform:ref:refs/heads/main` | Read and manage DNS |
+The workflow uses the DNS environment. Configure the repository OIDC subject
+template with `use_default: false` and `include_claim_keys` in this order: `repo`,
+`environment`, `event_name`, `ref`. This setting affects all workflows in the repository.
+The subject prefix is `repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS`.
 
-Replace OWNER with the GitHub owner. Both roles can list the bucket and read
+| Variable | Trusted OIDC subject suffix | Route 53 access |
+| --- | --- | --- |
+| TF_PLAN_ROLE_ARN | `:event_name:pull_request:ref:refs/pull/*/merge` | Read only |
+| TF_APPLY_ROLE_ARN | `:event_name:push:ref:refs/heads/main` | Read and manage DNS |
+
+Both roles can list the bucket and read
 `state/lab` and `state/lab.tflock`. Only the apply role can write state
 and create or delete the lock. The workflow runs plans with `-lock=false`.
 

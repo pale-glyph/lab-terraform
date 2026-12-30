@@ -13,9 +13,10 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  subject_prefix = "repo:pale-glyph@207222087/lab-terraform@1516845934:environment:DNS:event_name"
   subjects = {
-    plan  = "repo:pale-glyph@207222087/lab-terraform@1516845934:pull_request"
-    apply = "repo:pale-glyph@207222087/lab-terraform@1516845934:ref:refs/heads/main"
+    plan  = "${local.subject_prefix}:pull_request:ref:refs/pull/*/merge"
+    apply = "${local.subject_prefix}:push:ref:refs/heads/main"
   }
   bucket = "arn:aws:s3:::terraform-state-342321351656-eu-west-2-an"
   state  = "${local.bucket}/state/lab"
@@ -32,7 +33,7 @@ resource "aws_iam_role" "dns" {
       Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
-        StringEquals = {
+        (each.key == "plan" ? "StringLike" : "StringEquals") = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           "token.actions.githubusercontent.com:sub" = each.value
         }
