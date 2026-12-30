@@ -81,11 +81,16 @@ resource "aws_iam_role_policy" "kms" {
       ],
       [for statement in [
         {
-          Effect   = "Allow"
-          Action   = "kms:TagResource"
-          Resource = "arn:aws:kms:eu-west-2:342321351656:key/*"
+          Effect = "Allow"
+          Action = "kms:TagResource"
+          # CreateKey can check tagging before a key ARN is available.
+          Resource = "*"
           Condition = {
-            StringEquals                = { "aws:RequestTag/ManagedBy" = "lab-terraform-kms" }
+            StringEquals = {
+              "aws:RequestedRegion"      = "eu-west-2"
+              "aws:RequestTag/ManagedBy" = "lab-terraform-kms"
+            }
+            StringEqualsIfExists        = { "aws:ResourceAccount" = "342321351656" }
             "ForAllValues:StringEquals" = { "aws:TagKeys" = ["ManagedBy"] }
             Null                        = { "aws:ResourceTag/ManagedBy" = "true" }
           }
