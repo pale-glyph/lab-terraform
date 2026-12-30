@@ -27,39 +27,46 @@ ruleset; verify them before relying on them.
 
 ## Required checks
 
-- [ ] Require a stable, always-reported PR gate from a trusted GitHub App or
-  independently enforced required workflow whose definition and status cannot
-  be changed or impersonated by the PR. Bind the required check to its expected
-  source where supported. This gate is **not implemented in this repository**.
-  Until it is configured and tested, manually review the applicable results
-  and do not treat the current workflows as an equivalent fail-closed gate.
-- [ ] The gate must evaluate the current PR head/merge commit and relevant
-  changed paths, including renames and workflow changes, and fail closed for
-  missing, pending, cancelled, failed or unexpectedly skipped checks. Require
-  successful `Security` / `zizmor` on every PR; for applicable DNS or KMS
-  changes require the corresponding workflow's `checkov` and `terraform`
-  jobs, including a successful plan. For workload-identity changes require
-  its `checkov` and credential-free `terraform` jobs; its CI must not receive
-  AWS credentials or apply IAM. Identify checks by workflow and source,
-  not just job name: both Terraform workflows use `checkov` and `terraform`.
-  The gate must also ensure the checks actually ran under trusted definitions:
-  PR-modified workflows can report success without performing the checks.
-  Run checks from independently enforced trusted definitions, or fail closed
-  when their integrity cannot be established. Require human validation and
-  review of bootstrap changes.
-- [ ] Account for the actual filters: DNS and KMS workflows run for their
-  respective root except README-only changes, or their own workflow file;
-  Security runs on every PR. A workflow skipped by a path filter can leave a
-  required check pending, while a skipped job can be treated as successful.
-  An intentionally inapplicable check may pass only after the trusted gate
-  establishes it is inapplicable; fork PRs affecting DNS or KMS must not pass
-  merely because their Terraform job was skipped. After trusted review, a
-  maintainer may reproduce the change on a same-repository branch and obtain
-  the required checks and plan there. Do not run untrusted fork workflows with
-  privileged credentials.
-- [ ] Exercise the gate on unrelated, DNS, KMS, workflow-only and fork PRs,
-  plus failing, cancelled, missing and skipped jobs; verify only a genuinely
-  inapplicable check passes without running and applicable failures block merge.
+- [ ] Require these exact workflow job checks in branch protection/rulesets:
+  `quality-required`, `security-required`, `terraform-dns-required`,
+  `terraform-kms-required`, and `terraform-workload-identity-required`.
+  Select the check from the matching workflow (`Quality`, `Security`,
+  `Terraform DNS`, `Terraform KMS`, or `Terraform workload identity`) and bind
+  it to GitHub Actions as the source where GitHub offers that choice. Each
+  summary job is always evaluated for PRs to `main` and requires its
+  dependencies to succeed, except that Terraform summaries accept skipped
+  root jobs only after successful path detection reports the root inapplicable.
+- [ ] The DNS, KMS and workload-identity workflows now run for every PR to
+  `main`; their applicability jobs compare the base and head commits, including
+  rename/delete paths. Any `.github/workflows/**` or `.github/scripts/**`
+  change makes all three Terraform roots applicable. The DNS and KMS summaries
+  fail for applicable fork changes because their AWS-backed plans cannot safely
+  run there. Workload-identity checks remain credential-free and run on forks.
+  Push/apply and scheduled drift filters remain scoped as before.
+- [ ] For an applicable DNS or KMS fork change, a maintainer must review the
+  PR and workflow changes first, then reproduce the reviewed commit on a
+  same-repository branch to obtain the read-only plan and required success
+  checks. Do not rerun or otherwise grant AWS/OIDC access to untrusted fork
+  code. A check failure, cancellation, missing dependency or unexpected skip
+  blocks the summary; fix or investigate it rather than treating it as passed.
+- [ ] Validate the required-check behavior with this matrix before relying on
+  the checks:
+
+  | PR change/scenario | Expected result |
+  | --- | --- |
+  | Unrelated files or documentation only | All five named checks report success; DNS/KMS/workload-identity root jobs are skipped only after successful inapplicability detection. |
+  | DNS or KMS root change | Matching Checkov and trusted PR plan succeed; corresponding summary succeeds. |
+  | Workload-identity root change | Checkov and credential-free Terraform validation/tests succeed; summary succeeds. |
+  | Workflow or applicability script change | All three Terraform roots are applicable and their checks must succeed. |
+  | DNS/KMS change from a fork | Checkov may run without credentials; summary fails because the plan is skipped. |
+  | Failed, cancelled, missing or unexpectedly skipped dependency; detector failure | Corresponding summary fails. |
+  | README-only root change | Root validation jobs are skipped after successful path detection; the summary succeeds. |
+- [ ] These jobs make required status checks practical to select, but a
+  PR-controlled workflow definition is not an independently enforced trust
+  boundary. A PR can modify the workflow or applicability logic that reports
+  its own result. Retain workflow review and CODEOWNERS protections, and
+  manually review bootstrap changes; do not treat these checks as a trusted
+  external gate or as a substitute for review.
 
 ## Environments, forks and AWS trust
 

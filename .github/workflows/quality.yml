@@ -49,3 +49,19 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git --redact=100 --no-banner --ignore-gitleaks-allow .
           "$RUNNER_TEMP/gitleaks" dir --redact=100 --no-banner --ignore-gitleaks-allow .
+
+  required:
+    name: quality-required
+    if: always() && github.event_name == 'pull_request'
+    needs: [terraform, secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all quality checks
+        env:
+          TERRAFORM_RESULT: ${{ needs.terraform.result }}
+          SECRETS_RESULT: ${{ needs.secrets.result }}
+        run: |
+          if [ "$TERRAFORM_RESULT" != success ] || [ "$SECRETS_RESULT" != success ]; then
+            echo "::error::Quality checks did not all succeed (terraform=$TERRAFORM_RESULT, secrets=$SECRETS_RESULT)."
+            exit 1
+          fi
