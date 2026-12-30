@@ -25,7 +25,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/tflint.zip" -d "$RUNNER_TEMP/tflint"
       - name: Check formatting, lint and validate
         run: |
-          for project in dns kms; do
+          for project in bootstrap dns kms; do
             terraform -chdir="$project" fmt -check -recursive
             "$RUNNER_TEMP/tflint/tflint" --chdir="$project" --recursive --format=compact
             terraform -chdir="$project" init -backend=false -input=false -lockfile=readonly

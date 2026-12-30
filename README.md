@@ -10,13 +10,21 @@ AWS KMS keys.
 | --- | --- | --- |
 | [DNS](dns/README.md) | Records in the existing protected Route 53 zone | GitHub Actions deploys records; an administrator manages zone settings and DNSSEC. |
 | [KMS](kms/README.md) | Symmetric keys and aliases in `eu-west-2` | GitHub Actions manages configured keys; an administrator manages consumer access. |
-| [Bootstrap](bootstrap/README.md) | GitHub OIDC provider, CI roles and policies, DNSSEC, monitoring, and budget alerts | Human administrator only; never run by CI. |
+| [Bootstrap](bootstrap/README.md) | GitHub OIDC provider, CI roles and policies, DNSSEC, monitoring, budget alerts, and OIDC discovery hosting | Human administrator only; never run by CI. |
 
 DNS and KMS use separate state and lock objects in the existing,
 human-managed S3 bucket. Bootstrap has its own state in that bucket. CI roles
 are restricted to their workload and cannot administer IAM or bootstrap state.
 See [state security and recovery](docs/state-security-and-recovery.md) for the
 bucket ownership, access boundaries, and recovery procedures.
+
+Bootstrap owns the `oidc.paleglyph.com` Route 53 aliases and ACM DNS-validation
+records as well as its hosting resources. The DNS root continues to own only
+the records in [`dns/config.yaml`](dns/config.yaml); do not add records already
+managed by bootstrap there. The endpoint remains empty and is not a functional
+issuer until a separate, human-authorized publication stage writes the two
+public metadata objects. See the [OIDC hosting runbook](bootstrap/README.md#oidc-discovery-hosting)
+for deployment order, publisher permissions, recovery, and cost monitoring.
 
 ## Getting started
 
@@ -46,17 +54,19 @@ terraform -chdir=dns validate
 ```
 
 Replace `dns` with the changed root. These checks do not access remote state or
-apply changes. For bootstrap, an administrator runs them locally; CI never
-executes Terraform against bootstrap. Do not commit credentials, state, saved
-plans or `.terraform` directories; commit provider lock files only when
-intentionally changing provider versions.
+apply changes. Bootstrap CI checks use a disabled backend and committed
+provider lock; only an administrator runs bootstrap plans and applies. Do not
+commit credentials, state, saved plans or `.terraform` directories; commit
+provider lock files only when intentionally changing provider versions.
 
 The [Quality workflow](.github/workflows/quality.yml) runs on every PR, including
 forks, and on pushes to `main`. Without AWS credentials or an OIDC token, it
 checks formatting recursively, runs TFLint's bundled Terraform rules, and
-initializes and validates DNS and KMS with their committed provider locks and
-backends disabled. TFLint complements Checkov with Terraform-language and
-maintenance checks rather than adding another cloud-security ruleset.
+initializes and validates bootstrap, DNS, and KMS with their committed provider
+locks and backends disabled. This is credential-free static validation only;
+bootstrap plans and applies remain human-operated. TFLint complements Checkov
+with Terraform-language and maintenance checks rather than adding another
+cloud-security ruleset.
 
 Gitleaks scans the checked-out tree and the full history reachable from the
 checked-out commit, not just the PR diff. Findings are redacted in logs and no
